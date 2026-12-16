@@ -4,3 +4,4 @@
 # Python bytecode
 *.pyc
 __pycache__/
+naoqi_pySketch/work/results/

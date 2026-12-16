@@ -1,0 +1,188 @@
+name: "CI - Ejemplo 6: latencia y jitter por tamano de payload"
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      samples:
+        description: "Mensajes por tamano de payload"
+        default: "50"
+      interval:
+        description: "Segundos entre publicaciones"
+        default: "0.2"
+      artificial_delay_ms:
+        description: "Retardo artificial por mensaje en ms (escenarios de degradacion)"
+        default: "0"
+      artificial_delay_sizes:
+        description: "Tamanos afectados por el retardo (small,medium,large)"
+        default: "small,medium,large"
+      artificial_jitter_ms:
+        description: "Retardo aleatorio adicional 0..N ms"
+        default: "0"
+      simulate_comm_failure:
+        description: "Simular fallo de comunicacion (el publicador usa un puerto incorrecto)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: example6-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  payload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCKER_BUILDKIT: "1"
+      PYNAOQI_PATH: /app:/naoqi/pynaoqi-python2.7-2.1.4.13-linux64
+      RESULTS: naoqi_pySketch/work/results
+      PAYLOAD_SAMPLES: ${{ inputs.samples || '50' }}
+      PAYLOAD_INTERVAL: ${{ inputs.interval || '0.2' }}
+      ARTIFICIAL_DELAY_MS: ${{ inputs.artificial_delay_ms || '0' }}
+      ARTIFICIAL_DELAY_SIZES: ${{ inputs.artificial_delay_sizes || 'small,medium,large' }}
+      ARTIFICIAL_JITTER_MS: ${{ inputs.artificial_jitter_ms || '0' }}
+      SIMULATE_COMM_FAILURE: ${{ inputs.simulate_comm_failure || false }}
+      SUB_TIMEOUT: "120"
+
+    steps:
+      # ---------------------------------------------------------------- RF01
+      - name: Checkout repositorio (con Git LFS)
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Verificar que los binarios LFS son reales (no punteros)
+        run: |
+          for f in naoqi_virtual/naoqi-amd64-2.1.4.13.tar.bz2 \
+                   naoqi_pySketch/pynaoqi-python2.7-2.1.4.13-linux64.tar.gz; do
+            size=$(stat -c %s "$f")
+            echo "$f: $size bytes"
+            if [ "$size" -lt 1000000 ]; then
+              echo "::error title=Git LFS::$f parece un puntero LFS ($size bytes)"
+              exit 1
+            fi
+          done
+
+      # ---------------------------------------------------------------- RF02
+      - name: Construir imagen nao:test
+        run: docker build --platform linux/amd64 -t nao:test ./naoqi_virtual
+
+      - name: Construir imagen pynaoqi:test
+        run: docker build --platform linux/amd64 -t pynaoqi:test ./naoqi_pySketch
+
+      # ---------------------------------------------------------- RF03 / RF04
+      - name: Arrancar NAO virtual
+        run: |
+          mkdir -p "$RESULTS/logs"
+          docker run -d --name virtual_nao --network host nao:test
+
+      - name: Comprobar disponibilidad de NAOqi (puerto y ALMemory)
+        run: |
+          for i in $(seq 1 60); do
+            if (echo > /dev/tcp/127.0.0.1/9559) 2>/dev/null; then
+              echo "Puerto 9559 disponible tras ${i} intentos"; break
+            fi
+            sleep 2
+          done
+          if ! (echo > /dev/tcp/127.0.0.1/9559) 2>/dev/null; then
+            echo "::error title=Funcional::NAOqi no abrio el puerto 9559"
+            exit 1
+          fi
+          # El puerto abierto no garantiza que ALMemory responda: ida y vuelta real
+          for i in $(seq 1 15); do
+            if docker run --rm --network host -e PYTHONPATH="$PYNAOQI_PATH" \
+                 -v "$PWD/naoqi_pySketch/work:/app" pynaoqi:test python2.7 -c \
+                 "from naoqi import ALProxy; m=ALProxy('ALMemory','127.0.0.1',9559); m.insertData('ci/healthcheck','ok'); assert m.getData('ci/healthcheck')=='ok'; print('ALMemory OK')"; then
+              exit 0
+            fi
+            echo "ALMemory aun no responde (intento ${i}/15)"; sleep 2
+          done
+          echo "::error title=Funcional::ALMemory no responde"
+          exit 1
+
+      # ---------------------------------------------------------------- RF05
+      - name: Arrancar suscriptor y esperar a que este preparado
+        run: |
+          docker run -d --name payload_sub --network host \
+            -v "$PWD/naoqi_pySketch/work:/app" \
+            -e PYTHONPATH="$PYNAOQI_PATH" \
+            -e PAYLOAD_SAMPLES -e SUB_TIMEOUT \
+            pynaoqi:test python2.7 /app/pubsub_payload_ci.py sub
+          for i in $(seq 1 30); do
+            if docker logs payload_sub 2>&1 | grep -q "^READY"; then
+              echo "Suscriptor preparado"; exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' payload_sub)" != "true" ]; then
+              docker logs payload_sub 2>&1 | tail -20
+              echo "::error title=Funcional::El suscriptor termino antes de estar preparado"
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "::error title=Funcional::El suscriptor no indico READY en 30 s"
+          exit 1
+
+      # ---------------------------------------------------------------- RF06
+      - name: Ejecutar publicador con los tres tamanos de payload
+        run: |
+          PORT=9559
+          if [ "$SIMULATE_COMM_FAILURE" = "true" ]; then
+            echo "::warning title=Escenario::Fallo de comunicacion simulado (puerto 9999)"
+            PORT=9999
+          fi
+          set -o pipefail
+          docker run --rm --network host \
+            -v "$PWD/naoqi_pySketch/work:/app" \
+            -e PYTHONPATH="$PYNAOQI_PATH" -e NAO_PORT="$PORT" \
+            -e PAYLOAD_SAMPLES -e PAYLOAD_INTERVAL \
+            -e ARTIFICIAL_DELAY_MS -e ARTIFICIAL_DELAY_SIZES -e ARTIFICIAL_JITTER_MS \
+            pynaoqi:test timeout 300 python2.7 /app/pubsub_payload_ci.py pub \
+            | tee "$RESULTS/logs/publisher.log"
+
+      # ---------------------------------------------------------- RF07 / RF08
+      - name: Verificar recepcion y recuperar estadisticas
+        if: always()
+        run: |
+          code=$(timeout $((SUB_TIMEOUT + 30)) docker wait payload_sub || echo "no-exit")
+          docker logs payload_sub > "$RESULTS/logs/subscriber.log" 2>&1 || true
+          echo "Codigo de salida del suscriptor: $code"
+          grep -E "STATS|RESULTS" "$RESULTS/logs/subscriber.log" || true
+
+          fail=0
+          grep -q "Conectado a ALMemory" "$RESULTS/logs/subscriber.log" \
+            || { echo "::error title=Funcional::El suscriptor no conecto con ALMemory"; fail=1; }
+          grep -q "^\[PUB-DONE\]" "$RESULTS/logs/publisher.log" 2>/dev/null \
+            || { echo "::error title=Funcional::El publicador no completo el envio"; fail=1; }
+          [ "$code" = "0" ] \
+            || { echo "::error title=Funcional::El suscriptor no recibio todos los mensajes (codigo $code)"; fail=1; }
+          [ -s "$RESULTS/payload_metrics.json" ] \
+            || { echo "::error title=Funcional::No se genero payload_metrics.json"; fail=1; }
+          for size in small medium large; do
+            grep -q "example/payload/$size" "$RESULTS/logs/subscriber.log" \
+              || { echo "::error title=Funcional::No se recibieron mensajes '$size'"; fail=1; }
+          done
+          exit $fail
+
+      # Paso 4: aqui se anadira la evaluacion de umbrales y el informe
+
+      # ---------------------------------------------------------------- RF09
+      - name: Guardar logs del NAO virtual
+        if: always()
+        run: docker logs virtual_nao > "$RESULTS/logs/virtual_nao.log" 2>&1 || true
+
+      - name: Publicar resultados y logs como artefactos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: example6-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.RESULTS }}
+          if-no-files-found: warn
+          retention-days: 30
+
+      # ---------------------------------------------------------------- RF10
+      - name: Detener y eliminar contenedores
+        if: always()
+        run: |
+          docker stop payload_sub virtual_nao 2>/dev/null || true
+          docker rm -f payload_sub virtual_nao 2>/dev/null || true
