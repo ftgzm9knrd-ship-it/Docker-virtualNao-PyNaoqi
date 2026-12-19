@@ -30,7 +30,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Pruebas del evaluador con datos sinteticos (RF18). Rapidas y sin Docker:
+  # si fallan, no tiene sentido lanzar el experimento.
+  evaluator-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet pyyaml
+      - name: Pruebas unitarias del evaluador (datos sinteticos)
+        run: python3 -m unittest discover -s ci/tests -v
+
   payload:
+    needs: evaluator-tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -142,6 +157,7 @@ jobs:
 
       # ---------------------------------------------------------- RF07 / RF08
       - name: Verificar recepcion y recuperar estadisticas
+        id: verify
         if: always()
         run: |
           code=$(timeout $((SUB_TIMEOUT + 30)) docker wait payload_sub || echo "no-exit")
@@ -164,7 +180,28 @@ jobs:
           done
           exit $fail
 
-      # Paso 4: aqui se anadira la evaluacion de umbrales y el informe
+      # ------------------------------------------------------ RF11 - RF17 / RF19
+      - name: Preparar Python para el evaluador
+        if: always()
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias del evaluador
+        if: always()
+        run: pip install --quiet pyyaml
+
+      - name: Evaluar umbrales, notificar y generar informe
+        id: evaluate
+        if: always()
+        env:
+          FUNCTIONAL_OUTCOME: ${{ steps.verify.outcome }}
+        run: |
+          python3 ci/evaluate_payload.py \
+            --metrics "$RESULTS/payload_metrics.json" \
+            --thresholds ci/thresholds.yml \
+            --out-dir "$RESULTS" \
+            --functional-outcome "${FUNCTIONAL_OUTCOME:-failure}"
 
       # ---------------------------------------------------------------- RF09
       - name: Guardar logs del NAO virtual

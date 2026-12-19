@@ -1,0 +1,38 @@
+# Umbrales de rendimiento del ejemplo 6 (pubsub_payload_ci.py)
+#
+# Semantica de cada metrica (se evalua por separado para cada payload):
+#   valor <= warning             -> INFO     (::notice::)
+#   warning < valor <= critical  -> WARNING  (::warning::, el workflow no falla)
+#   valor > critical             -> ERROR    (::error::,   el workflow falla)
+#
+# Valores PROVISIONALES a partir de la primera ejecucion en ubuntu-latest
+# (50 mensajes por tamano, intervalo 0,2 s):
+#   latencia media ~1,0-1,2 ms | P95 ~1,7-1,8 ms | jitter ~0,44-0,46 ms | perdida 0 %
+# Criterio inicial: warning ~ 2,5-4x lo observado, critical ~ 8x, para
+# absorber la variabilidad entre runners compartidos.
+# PENDIENTE: recalibrar con >= 10 ejecuciones (ver README).
+
+version: 1
+
+defaults:
+  latency_mean_ms:
+    warning: 3.0
+    critical: 10.0
+  latency_p95_ms:
+    warning: 5.0
+    critical: 15.0
+  jitter_ms:
+    warning: 2.0
+    critical: 5.0
+  loss_pct:
+    warning: 0.0
+    critical: 2.0
+
+# Umbrales especificos por payload (opcional). Lo que no se indique aqui
+# se toma de "defaults". Ejemplo:
+#   large:
+#     latency_p95_ms: {warning: 6.0, critical: 18.0}
+payloads:
+  small: {}
+  medium: {}
+  large: {}
