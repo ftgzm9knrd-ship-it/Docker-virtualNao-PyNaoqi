@@ -118,6 +118,7 @@ jobs:
 
       # ---------------------------------------------------------------- RF05
       - name: Arrancar suscriptor y esperar a que este preparado
+        id: start_sub
         run: |
           docker run -d --name payload_sub --network host \
             -v "$PWD/naoqi_pySketch/work:/app" \
@@ -158,7 +159,7 @@ jobs:
       # ---------------------------------------------------------- RF07 / RF08
       - name: Verificar recepcion y recuperar estadisticas
         id: verify
-        if: always()
+        if: ${{ !cancelled() && steps.start_sub.outcome == 'success' }}
         run: |
           code=$(timeout $((SUB_TIMEOUT + 30)) docker wait payload_sub || echo "no-exit")
           docker logs payload_sub > "$RESULTS/logs/subscriber.log" 2>&1 || true
@@ -182,18 +183,18 @@ jobs:
 
       # ------------------------------------------------------ RF11 - RF17 / RF19
       - name: Preparar Python para el evaluador
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Instalar dependencias del evaluador
-        if: always()
+        if: ${{ !cancelled() }}
         run: pip install --quiet pyyaml
 
       - name: Evaluar umbrales, notificar y generar informe
         id: evaluate
-        if: always()
+        if: ${{ !cancelled() }}
         env:
           FUNCTIONAL_OUTCOME: ${{ steps.verify.outcome }}
         run: |
