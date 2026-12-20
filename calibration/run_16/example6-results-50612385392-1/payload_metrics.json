@@ -1,0 +1,90 @@
+{
+  "config": {
+    "artificial_delay_ms": 0.0, 
+    "artificial_delay_sizes": [
+      "small", 
+      "medium", 
+      "large"
+    ], 
+    "artificial_jitter_ms": 0.0, 
+    "poll_sleep_s": 0.001, 
+    "publish_interval_s": 0.2, 
+    "samples_per_payload": 50
+  }, 
+  "example": "06-pubsub-payload", 
+  "generated_at": "2026-12-20T10:22:08Z", 
+  "payloads": {
+    "large": {
+      "actual_bytes": 1000, 
+      "duplicates": 0, 
+      "expected": 50, 
+      "interarrival_ms": {
+        "mean": 601.397, 
+        "std": 1.12
+      }, 
+      "invalid": 0, 
+      "jitter_ms": 0.76, 
+      "key": "example/payload/large", 
+      "latency_ms": {
+        "max": 5.405, 
+        "mean": 1.389, 
+        "min": 0.39, 
+        "p50": 1.339, 
+        "p95": 2.011
+      }, 
+      "loss_pct": 0.0, 
+      "nominal_bytes": 1000, 
+      "received": 50
+    }, 
+    "medium": {
+      "actual_bytes": 100, 
+      "duplicates": 0, 
+      "expected": 50, 
+      "interarrival_ms": {
+        "mean": 601.4, 
+        "std": 0.566
+      }, 
+      "invalid": 0, 
+      "jitter_ms": 0.44, 
+      "key": "example/payload/medium", 
+      "latency_ms": {
+        "max": 2.063, 
+        "mean": 1.204, 
+        "min": 0.387, 
+        "p50": 1.245, 
+        "p95": 1.862
+      }, 
+      "loss_pct": 0.0, 
+      "nominal_bytes": 100, 
+      "received": 50
+    }, 
+    "small": {
+      "actual_bytes": 24, 
+      "duplicates": 0, 
+      "expected": 50, 
+      "interarrival_ms": {
+        "mean": 601.417, 
+        "std": 0.649
+      }, 
+      "invalid": 0, 
+      "jitter_ms": 0.464, 
+      "key": "example/payload/small", 
+      "latency_ms": {
+        "max": 2.016, 
+        "mean": 1.058, 
+        "min": 0.365, 
+        "p50": 0.947, 
+        "p95": 1.95
+      }, 
+      "loss_pct": 0.0, 
+      "nominal_bytes": 10, 
+      "received": 50
+    }
+  }, 
+  "poll_cycle_ms": {
+    "mean": 0.562, 
+    "p95": 0.645
+  }, 
+  "status": "complete", 
+  "synthetic": false
+}

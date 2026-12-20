@@ -1,0 +1,138 @@
+[I] 162 core.naoqi: ..::: starting NAOqi version 2.1.4 :::..
+[I] 162 core.naoqi: Copyright (c) 2005-2013, Aldebaran Robotics
+[I] 162 core.naoqi: Build tag: jenkins-release-2.1_naoqi-sdk_linux64-17
+[I] 162 qimessaging.servicedirectory: ServiceDirectory listener created on tcp://0.0.0.0:9559
+[I] 162 qimessaging.transportserver: TransportServer will listen on: tcp://172.17.0.1:9559
+[I] 162 qimessaging.transportserver: TransportServer will listen on: tcp://10.1.0.188:9559
+[I] 162 qimessaging.transportserver: TransportServer will listen on: tcp://127.0.0.1:9559
+[I] 162 qimessaging.servicedirectory: Registered Service "ServiceDirectory" (#1)
+[I] 162 qimessaging.servicedirectory: Registered Service "LogManager" (#2)
+[I] 162 core.lib.launcher: Loading "/naoqi/naoqi-sdk-2.1.4.13-linux64/etc/naoqi/autoload.ini"
+[I] 162 qimessaging.servicedirectory: Registered Service "ALFileManager" (#3)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALMemory" (#4)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALLogger" (#5)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALPreferences" (#6)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALLauncher" (#7)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALBonjour" (#8)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALServiceManager" (#9)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALDebug" (#10)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALPreferenceManager" (#11)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALNotificationManager" (#12)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALResourceManager" (#13)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALRobotModel" (#14)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALSonar" (#15)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALFsr" (#16)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALSensors" (#17)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALBodyTemperature" (#18)
+[W] 162 ALMotion.ALMotionConfigurator: DIAGNOSTIC_IS_OK: 1
+[W] 162 ALMotion.ALMotionConfigurator: ENABLE_FOOT_CONTACT_PROTECTION: 1
+[W] 162 ALMotion.ALMotionConfigurator: ENABLE_STIFFNESS_PROTECTION: 1
+[I] 162 qimessaging.servicedirectory: Registered Service "ALMotion" (#19)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALTouch" (#20)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALRobotPosture" (#21)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALRedBallTracker" (#22)
+[W] 162 motion.balltracker: ALRedBallTracker is deprecated in version 1.16. Please use the module ALTracker instead.
+[I] 162 qimessaging.servicedirectory: Registered Service "ALMotionRecorder" (#23)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALLeds" (#24)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALWorldRepresentation" (#25)
+[W] 162 packagemanager.sql.compat: Cannot check column install_time in packages
+[I] 162 qimessaging.servicedirectory: Registered Service "PackageManager" (#26)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALUserSession" (#27)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALAudioPlayer" (#28)
+[W] 162 altts: Could not find plugin: aitalk
+[W] 162 altts: Could not find plugin: acapela
+[W] 162 altts: Could not find plugin: nuance
+[I] 162 qimessaging.servicedirectory: Registered Service "ALTextToSpeech" (#29)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALBattery" (#30)
+[E] 162 behavior.ALFrameManager: ALPreferenceManager.getValue did not return a string, but returned: 
+[I] 162 qimessaging.servicedirectory: Registered Service "ALFrameManager" (#31)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALPythonBridge" (#32)
+[I] 162 python: ALPythonBridge: using naoqi from /naoqi/naoqi-sdk-2.1.4.13-linux64/lib/naoqi.pyc
+[I] 162 qimessaging.servicedirectory: Registered Service "ALVideoDevice" (#33)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALRedBallDetection" (#34)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALBehaviorManager" (#35)
+[W] 162 audio.altexttospeech.main: enableNotifications() is now deprecated. 
+[I] 162 qimessaging.servicedirectory: Registered Service "ALAnimatedSpeech" (#36)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALColorBlobDetection" (#37)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALVisualSpaceHistory" (#38)
+[I] 162 qimessaging.servicedirectory: Registered Service "ALTracker" (#54)
+[E] 162 core.lib.launcher: Could not load library: modularityperception
+[E] 162 core.lib.launcher: Error was: 	Launcher::loadLibrary
+	Could not load library: "/naoqi/naoqi-sdk-2.1.4.13-linux64/lib/naoqi/libmodularityperception.so"
+Error was: libpng12.so.0: cannot open shared object file: No such file or directory
+[E] 162 core.lib.launcher: Could not load library: navigation
+[E] 162 core.lib.launcher: Error was: 	Launcher::loadLibrary
+	Could not load library: "/naoqi/naoqi-sdk-2.1.4.13-linux64/lib/naoqi/libnavigation.so"
+Error was: libpng12.so.0: cannot open shared object file: No such file or directory
+[E] 162 core.lib.launcher: Launcher received exception during module creation: movementdetection Detail: 	ALProxy::ALProxy
+	Can't find service: ALModularity
+[E] 162 core.lib.launcher: Launcher received exception during module creation: segmentation3D Detail: 	ALProxy::ALProxy
+	Can't find service: ALModularity
+[E] 162 core.lib.launcher: Launcher received exception during module creation: peopleperception Detail: 	ALProxy::ALProxy
+	Can't find service: ALModularity
+[E] 162 core.lib.launcher: Launcher received exception during module creation: sittingpeopledetection Detail: 	ALProxy::ALProxy
+	Can't find service: ALModularity
+[E] 162 core.lib.launcher: Launcher received exception during module creation: engagementzones Detail: 	ALProxy::ALProxy
+	Can't find service: ALModularity
+[E] 162 core.lib.launcher: Launcher received exception during module creation: gazeanalysis Detail: 	ALProxy::ALProxy
+	Can't find service: ALModularity
+[E] 162 core.lib.launcher: Launcher received exception during module creation: wavingdetection Detail: 	ALProxy::ALProxy
+	Can't find service: ALModularity
+[E] 162 core.lib.launcher: Launcher received exception during module creation: closeobjectdetection Detail: 	ALProxy::ALProxy
+	Can't find service: ALModularity
+[E] 162 core.lib.launcher: Launcher received exception during module creation: fastpersontracking Detail: 	ALProxy::ALProxy
+	Can't find service: ALModularity
+[I] 162 qimessaging.servicedirectory: Registered Service "ALFindPersonHead" (#55)
+[I] 162 qimessaging.servicedirectory: Unregistered Service "ALFindPersonHead" (#55)
+[E] 162 core.lib.launcher: Launcher received exception during module creation: findpersonhead Detail: 	ALProxy::ALProxy
+	Can't find service: ALModularity
+[I] 162 qimessaging.servicedirectory: Registered Service "ALVisualCompass" (#56)
+[E] 162 core.lib.launcher: Could not load library: allocalization
+[E] 162 core.lib.launcher: Error was: 	Launcher::loadLibrary
+	Could not load library: "/naoqi/naoqi-sdk-2.1.4.13-linux64/lib/naoqi/liballocalization.so"
+Error was: libpng12.so.0: cannot open shared object file: No such file or directory
+[E] 162 core.lib.launcher: Launcher received exception during module creation: alpanoramacompass Detail: 	ALProxy::ALProxy
+	Can't find service: ALLocalization
+[E] 162 Thinking: Error occurred during thinking while getting info of animation package animations:
+Package animations does not exist in database.
+[E] 162 UserSessionManager: Could not connect to either UserSession, BasicAwareness, or PeoplePerception. UserSessionManager will be inactive.
+[W] 162 AutonomousLife: ALAutonomousMoves has not been found. Will not affect Autonomous Life.
+[W] 162 AutonomousLife: ALBasicAwareness has not been found. Will run without advanced tracking and automatic user session.
+[W] 162 AutonomousLife: ALModularity has not been found. Will not be able to set robot position relative to floor.
+[W] 162 AutonomousLife: ALDiagnosis has not been found. May not be able to properly enter safeguard state
+[I] 162 qimessaging.servicedirectory: Registered Service "ALAutonomousLife" (#63)
+[I] 162 Dialog: Starting Dialog ...
+[W] 162 Dialog: ALSpeechRecognition has not been found. Will run without voice recognition.
+[I] 162 Dialog: Dialog will run in mode simulated
+[W] 162 Dialog: AI client Module not found
+[I] 162 Dialog.LongTermMemory: User database creation succeed
+[I] 162 Dialog.preference: No dialog history management
+[I] 162 Dialog.preference: AI system enabled
+[I] 162 Dialog.preference: BNF confidence 0.5
+[I] 162 Dialog.preference: REMOTE confidence 0.3
+[I] 162 Dialog.preference: Serialization enabled
+[I] 162 Dialog.preference: Upper SLM 1
+[I] 162 Dialog.preference: Enable auto update
+[I] 162 Dialog.preference: Push mode 2
+[I] 162 Dialog.preference: Enable full speech recognition
+[I] 162 Dialog.preference: Audio expression enabled
+[I] 162 Dialog.preference: Smalldisplacement enabled
+[I] 162 Dialog.preference: Breath enabled
+[I] 162 Dialog.preference: No animated speech configuration
+[I] 162 Dialog.preference: Default volume 0
+[I] 162 Dialog.preference: No dialog history management
+[I] 162 Dialog.preference: AI system enabled
+[I] 162 Dialog.preference: BNF confidence 0.5
+[I] 162 Dialog.preference: REMOTE confidence 0.3
+[I] 162 Dialog.preference: Serialization enabled
+[I] 162 Dialog.preference: Upper SLM 1
+[I] 162 Dialog.preference: Enable auto update
+[I] 162 Dialog.preference: Push mode 2
+[I] 162 Dialog.preference: Enable full speech recognition
+[I] 162 Dialog.preference: Audio expression enabled
+[I] 162 Dialog.preference: Smalldisplacement enabled
+[I] 162 Dialog.preference: Breath enabled
+[I] 162 Dialog.preference: No animated speech configuration
+[I] 162 Dialog.preference: Default volume 0
+[I] 162 qimessaging.servicedirectory: Registered Service "ALDialog" (#64)
+[I] 162 core.naoqi: NAOqi is ready...

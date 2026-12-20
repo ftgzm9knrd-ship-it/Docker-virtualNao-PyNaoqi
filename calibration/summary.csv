@@ -1,0 +1,13 @@
+payload,metric,n,mean,sd,min,max,suggested_warning,suggested_critical
+small,latency_mean_ms,8,1.19,0.164,0.995,1.459,2.5,7.5
+small,latency_p95_ms,8,2.028,0.218,1.716,2.314,3.5,10.5
+small,jitter_ms,8,0.504,0.046,0.434,0.555,1.0,3.0
+small,loss_pct,8,0.0,0.0,0.0,0.0,0.0,2.0
+medium,latency_mean_ms,8,1.229,0.191,0.953,1.556,2.5,7.5
+medium,latency_p95_ms,8,1.984,0.231,1.694,2.312,3.5,10.5
+medium,jitter_ms,8,0.474,0.053,0.407,0.547,1.0,3.0
+medium,loss_pct,8,0.0,0.0,0.0,0.0,0.0,2.0
+large,latency_mean_ms,8,1.287,0.176,1.018,1.503,2.5,7.5
+large,latency_p95_ms,8,2.015,0.215,1.729,2.264,3.5,10.5
+large,jitter_ms,8,0.533,0.097,0.463,0.76,1.5,4.5
+large,loss_pct,8,0.0,0.0,0.0,0.0,0.0,2.0

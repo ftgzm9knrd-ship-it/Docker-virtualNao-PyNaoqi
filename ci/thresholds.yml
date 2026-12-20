@@ -5,33 +5,34 @@
 #   warning < valor <= critical  -> WARNING  (::warning::, el workflow no falla)
 #   valor > critical             -> ERROR    (::error::,   el workflow falla)
 #
-# Valores PROVISIONALES a partir de la primera ejecucion en ubuntu-latest
-# (50 mensajes por tamano, intervalo 0,2 s):
-#   latencia media ~1,0-1,2 ms | P95 ~1,7-1,8 ms | jitter ~0,44-0,46 ms | perdida 0 %
-# Criterio inicial: warning ~ 2,5-4x lo observado, critical ~ 8x, para
-# absorber la variabilidad entre runners compartidos.
-# PENDIENTE: recalibrar con >= 10 ejecuciones (ver README).
+# Calibracion experimental (ci/calibrate_thresholds.py, calibration/summary.csv):
+#   - Ejecuciones reales en ubuntu-latest, 50 mensajes por tamano, intervalo 0,2 s,
+#     sin retardo artificial, en dos franjas horarias (00:18-00:32 y 10:00-10:22 UTC).
+#   - Observado (todos los payloads): latencia media ~1,0-1,6 ms, P95 ~1,7-2,3 ms,
+#     jitter ~0,4-0,6 ms, perdida 0 %.
+#   - Regla: warning = max(media + 3*desv, 1,5 * maximo), critical = 3 * warning,
+#     redondeando hacia arriba a 0,5 ms. Perdida: 0 % / 2 % fijos.
+#   - Los tres payloads se comportan igual (diferencias menores que la variacion
+#     entre ejecuciones), por lo que se usan los mismos umbrales para todos.
 
 version: 1
 
 defaults:
   latency_mean_ms:
-    warning: 3.0
-    critical: 10.0
+    warning: 2.5
+    critical: 7.5
   latency_p95_ms:
-    warning: 5.0
-    critical: 15.0
+    warning: 3.5
+    critical: 10.5
   jitter_ms:
-    warning: 2.0
-    critical: 5.0
+    warning: 1.0
+    critical: 3.0
   loss_pct:
     warning: 0.0
     critical: 2.0
 
 # Umbrales especificos por payload (opcional). Lo que no se indique aqui
-# se toma de "defaults". Ejemplo:
-#   large:
-#     latency_p95_ms: {warning: 6.0, critical: 18.0}
+# se toma de "defaults". No son necesarios con los datos actuales.
 payloads:
   small: {}
   medium: {}

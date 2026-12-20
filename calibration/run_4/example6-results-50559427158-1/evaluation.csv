@@ -1,0 +1,13 @@
+payload,metric,value,unit,warning,critical,level,kind
+small,latency_mean_ms,1.459,ms,3.0,10.0,INFO,performance
+small,latency_p95_ms,2.314,ms,5.0,15.0,INFO,performance
+small,jitter_ms,0.555,ms,2.0,5.0,INFO,performance
+small,loss_pct,0.0,%,0.0,2.0,INFO,performance
+medium,latency_mean_ms,1.35,ms,3.0,10.0,INFO,performance
+medium,latency_p95_ms,2.107,ms,5.0,15.0,INFO,performance
+medium,jitter_ms,0.506,ms,2.0,5.0,INFO,performance
+medium,loss_pct,0.0,%,0.0,2.0,INFO,performance
+large,latency_mean_ms,1.398,ms,3.0,10.0,INFO,performance
+large,latency_p95_ms,2.239,ms,5.0,15.0,INFO,performance
+large,jitter_ms,0.565,ms,2.0,5.0,INFO,performance
+large,loss_pct,0.0,%,0.0,2.0,INFO,performance
