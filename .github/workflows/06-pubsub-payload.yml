@@ -26,8 +26,10 @@ on:
         default: false
 
 concurrency:
-  group: example6-${{ github.ref }}
-  cancel-in-progress: true
+  # push/PR: un run por rama (el nuevo cancela al anterior).
+  # workflow_dispatch: grupo propio por run, asi los escenarios no se cancelan entre si.
+  group: example6-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'auto' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   # Pruebas del evaluador con datos sinteticos (RF18). Rapidas y sin Docker:
