@@ -162,8 +162,14 @@ def evaluate(metrics, thresholds, functional_outcome="success"):
             continue
         received = data.get("received")
         if not is_number(received) or received <= 0:
-            functional_errors.append("No se recibieron mensajes del payload '%s'." % p)
+            # Sin mensajes no hay nada que medir: un unico error funcional y no se
+            # evaluan sus metricas (evita clasificar p. ej. perdida=100 % como
+            # error de rendimiento cuando la causa es un fallo de comunicacion).
+            functional_errors.append(
+                "No se recibieron mensajes del payload '%s': no se evalua su rendimiento. "
+                "Comprobar la conexion del publicador con ALMemory." % p)
             payload_level[p] = "ERROR"
+            continue
 
         for mid, name, path, guidance in METRICS:
             value = get_path(data, path)

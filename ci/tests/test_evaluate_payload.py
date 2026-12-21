@@ -136,6 +136,18 @@ class TestFunctionalErrors(unittest.TestCase):
     def test_no_messages_received(self):
         self.assertEqual(run(metrics(small={"received": 0}))[0], 2)
 
+    def test_no_messages_is_not_reported_as_performance_error(self):
+        m = metrics()
+        for p in ev.PAYLOADS:
+            m["payloads"][p] = {"received": 0, "expected": 50, "loss_pct": 100.0,
+                                "jitter_ms": None, "latency_ms": {"mean": None, "p95": None}}
+        m["status"] = "timeout"
+        code, res, out = run(m, outcome="failure")
+        self.assertEqual((code, res["overall"]), (2, "FUNCTIONAL_ERROR"))
+        self.assertEqual(res["findings"], [])
+        self.assertEqual(res["performance"], "NOT_EVALUATED")
+        self.assertEqual(out.count("::error"), 5)   # verificacion + status + 3 payloads
+
     def test_missing_metric_value(self):
         self.assertEqual(run(metrics(large={"p95": None}))[0], 2)
 
