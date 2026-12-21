@@ -1,0 +1,233 @@
+{
+  "result": {
+    "overall": "WARNING",
+    "exit_code": 0,
+    "functional": "PASSED",
+    "performance": "PASSED_WITH_WARNINGS",
+    "functional_errors": [],
+    "payload_level": {
+      "small": "INFO",
+      "medium": "WARNING",
+      "large": "INFO"
+    },
+    "findings": [
+      {
+        "payload": "small",
+        "metric": "latency_mean_ms",
+        "name": "Latencia media",
+        "value": 1.272,
+        "warning": 2.5,
+        "critical": 7.5,
+        "unit": "ms",
+        "level": "INFO",
+        "kind": "performance",
+        "message": "Latencia media — small: 1.272 ms dentro de limites (<= 2.5 ms)."
+      },
+      {
+        "payload": "small",
+        "metric": "latency_p95_ms",
+        "name": "Latencia P95",
+        "value": 2.22,
+        "warning": 3.5,
+        "critical": 10.5,
+        "unit": "ms",
+        "level": "INFO",
+        "kind": "performance",
+        "message": "Latencia P95 — small: 2.22 ms dentro de limites (<= 3.5 ms)."
+      },
+      {
+        "payload": "small",
+        "metric": "jitter_ms",
+        "name": "Jitter",
+        "value": 0.572,
+        "warning": 1.0,
+        "critical": 3.0,
+        "unit": "ms",
+        "level": "INFO",
+        "kind": "performance",
+        "message": "Jitter — small: 0.572 ms dentro de limites (<= 1 ms)."
+      },
+      {
+        "payload": "small",
+        "metric": "loss_pct",
+        "name": "Perdida de mensajes",
+        "value": 0.0,
+        "warning": 0.0,
+        "critical": 2.0,
+        "unit": "%",
+        "level": "INFO",
+        "kind": "performance",
+        "message": "Perdida de mensajes — small: 0 % dentro de limites (<= 0 %)."
+      },
+      {
+        "payload": "medium",
+        "metric": "latency_mean_ms",
+        "name": "Latencia media",
+        "value": 4.336,
+        "warning": 2.5,
+        "critical": 7.5,
+        "unit": "ms",
+        "level": "WARNING",
+        "kind": "performance",
+        "message": "Latencia media — medium: 4.336 ms supera el umbral de advertencia (2.5 ms) sin superar el critico (7.5 ms). Revisar retardos introducidos en publicador/suscriptor, la carga del runner o cambios en la serializacion del mensaje."
+      },
+      {
+        "payload": "medium",
+        "metric": "latency_p95_ms",
+        "name": "Latencia P95",
+        "value": 5.16,
+        "warning": 3.5,
+        "critical": 10.5,
+        "unit": "ms",
+        "level": "WARNING",
+        "kind": "performance",
+        "message": "Latencia P95 — medium: 5.16 ms supera el umbral de advertencia (3.5 ms) sin superar el critico (10.5 ms). Hay picos de latencia: posible contencion de CPU en el runner o pausas del planificador. Repetir la ejecucion y comparar con el historico."
+      },
+      {
+        "payload": "medium",
+        "metric": "jitter_ms",
+        "name": "Jitter",
+        "value": 0.504,
+        "warning": 1.0,
+        "critical": 3.0,
+        "unit": "ms",
+        "level": "INFO",
+        "kind": "performance",
+        "message": "Jitter — medium: 0.504 ms dentro de limites (<= 1 ms)."
+      },
+      {
+        "payload": "medium",
+        "metric": "loss_pct",
+        "name": "Perdida de mensajes",
+        "value": 0.0,
+        "warning": 0.0,
+        "critical": 2.0,
+        "unit": "%",
+        "level": "INFO",
+        "kind": "performance",
+        "message": "Perdida de mensajes — medium: 0 % dentro de limites (<= 0 %)."
+      },
+      {
+        "payload": "large",
+        "metric": "latency_mean_ms",
+        "name": "Latencia media",
+        "value": 1.324,
+        "warning": 2.5,
+        "critical": 7.5,
+        "unit": "ms",
+        "level": "INFO",
+        "kind": "performance",
+        "message": "Latencia media — large: 1.324 ms dentro de limites (<= 2.5 ms)."
+      },
+      {
+        "payload": "large",
+        "metric": "latency_p95_ms",
+        "name": "Latencia P95",
+        "value": 2.11,
+        "warning": 3.5,
+        "critical": 10.5,
+        "unit": "ms",
+        "level": "INFO",
+        "kind": "performance",
+        "message": "Latencia P95 — large: 2.11 ms dentro de limites (<= 3.5 ms)."
+      },
+      {
+        "payload": "large",
+        "metric": "jitter_ms",
+        "name": "Jitter",
+        "value": 0.491,
+        "warning": 1.0,
+        "critical": 3.0,
+        "unit": "ms",
+        "level": "INFO",
+        "kind": "performance",
+        "message": "Jitter — large: 0.491 ms dentro de limites (<= 1 ms)."
+      },
+      {
+        "payload": "large",
+        "metric": "loss_pct",
+        "name": "Perdida de mensajes",
+        "value": 0.0,
+        "warning": 0.0,
+        "critical": 2.0,
+        "unit": "%",
+        "level": "INFO",
+        "kind": "performance",
+        "message": "Perdida de mensajes — large: 0 % dentro de limites (<= 0 %)."
+      }
+    ],
+    "synthetic": false,
+    "poll_cycle_ms": {
+      "mean": 0.657,
+      "p95": 0.783
+    },
+    "config": {
+      "artificial_delay_ms": 0.0,
+      "artificial_delay_sizes": [
+        "small",
+        "medium",
+        "large"
+      ],
+      "artificial_jitter_ms": 0.0,
+      "poll_sleep_s": 0.001,
+      "publish_interval_s": 0.2,
+      "samples_per_payload": 50
+    }
+  },
+  "thresholds": {
+    "small": {
+      "latency_mean_ms": {
+        "warning": 2.5,
+        "critical": 7.5
+      },
+      "latency_p95_ms": {
+        "warning": 3.5,
+        "critical": 10.5
+      },
+      "jitter_ms": {
+        "warning": 1.0,
+        "critical": 3.0
+      },
+      "loss_pct": {
+        "warning": 0.0,
+        "critical": 2.0
+      }
+    },
+    "medium": {
+      "latency_mean_ms": {
+        "warning": 2.5,
+        "critical": 7.5
+      },
+      "latency_p95_ms": {
+        "warning": 3.5,
+        "critical": 10.5
+      },
+      "jitter_ms": {
+        "warning": 1.0,
+        "critical": 3.0
+      },
+      "loss_pct": {
+        "warning": 0.0,
+        "critical": 2.0
+      }
+    },
+    "large": {
+      "latency_mean_ms": {
+        "warning": 2.5,
+        "critical": 7.5
+      },
+      "latency_p95_ms": {
+        "warning": 3.5,
+        "critical": 10.5
+      },
+      "jitter_ms": {
+        "warning": 1.0,
+        "critical": 3.0
+      },
+      "loss_pct": {
+        "warning": 0.0,
+        "critical": 2.0
+      }
+    }
+  }
+}

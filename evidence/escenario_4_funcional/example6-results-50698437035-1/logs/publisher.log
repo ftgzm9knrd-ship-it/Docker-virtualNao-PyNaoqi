@@ -1,0 +1,8 @@
+[I] 7 qimessaging.session: Session listener created on tcp://0.0.0.0:0
+[W] 12 qimessaging.transportsocket: connect: Connection refused
+[I] 7 qimessaging.transportserver: TransportServer will listen on: tcp://172.17.0.1:39091
+[I] 7 qimessaging.transportserver: TransportServer will listen on: tcp://10.1.0.111:39091
+[I] 7 qimessaging.transportserver: TransportServer will listen on: tcp://127.0.0.1:39091
+[W] 11 qitype.signal: Exception caught from signal subscriber: boost: mutex lock failed in pthread_mutex_lock: Invalid argument
+ERROR: no se pudo conectar a ALMemory (127.0.0.1:9999): 	ALBroker::createBroker
+	Cannot connect to tcp://127.0.0.1:9999

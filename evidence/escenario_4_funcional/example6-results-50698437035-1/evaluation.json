@@ -1,0 +1,94 @@
+{
+  "result": {
+    "overall": "FUNCTIONAL_ERROR",
+    "exit_code": 2,
+    "functional": "FAILED",
+    "performance": "NOT_EVALUATED",
+    "functional_errors": [
+      "La verificacion funcional del workflow no fue correcta (resultado: failure). Revisar los logs del publicador y del suscriptor.",
+      "El experimento no termino correctamente (status=timeout).",
+      "No se recibieron mensajes del payload 'small': no se evalua su rendimiento. Comprobar la conexion del publicador con ALMemory.",
+      "No se recibieron mensajes del payload 'medium': no se evalua su rendimiento. Comprobar la conexion del publicador con ALMemory.",
+      "No se recibieron mensajes del payload 'large': no se evalua su rendimiento. Comprobar la conexion del publicador con ALMemory."
+    ],
+    "payload_level": {
+      "small": "ERROR",
+      "medium": "ERROR",
+      "large": "ERROR"
+    },
+    "findings": [],
+    "synthetic": false,
+    "poll_cycle_ms": {
+      "mean": 0.405,
+      "p95": 0.46
+    },
+    "config": {
+      "artificial_delay_ms": 0.0,
+      "artificial_delay_sizes": [
+        "small",
+        "medium",
+        "large"
+      ],
+      "artificial_jitter_ms": 0.0,
+      "poll_sleep_s": 0.001,
+      "publish_interval_s": 0.2,
+      "samples_per_payload": 50
+    }
+  },
+  "thresholds": {
+    "small": {
+      "latency_mean_ms": {
+        "warning": 2.5,
+        "critical": 7.5
+      },
+      "latency_p95_ms": {
+        "warning": 3.5,
+        "critical": 10.5
+      },
+      "jitter_ms": {
+        "warning": 1.0,
+        "critical": 3.0
+      },
+      "loss_pct": {
+        "warning": 0.0,
+        "critical": 2.0
+      }
+    },
+    "medium": {
+      "latency_mean_ms": {
+        "warning": 2.5,
+        "critical": 7.5
+      },
+      "latency_p95_ms": {
+        "warning": 3.5,
+        "critical": 10.5
+      },
+      "jitter_ms": {
+        "warning": 1.0,
+        "critical": 3.0
+      },
+      "loss_pct": {
+        "warning": 0.0,
+        "critical": 2.0
+      }
+    },
+    "large": {
+      "latency_mean_ms": {
+        "warning": 2.5,
+        "critical": 7.5
+      },
+      "latency_p95_ms": {
+        "warning": 3.5,
+        "critical": 10.5
+      },
+      "jitter_ms": {
+        "warning": 1.0,
+        "critical": 3.0
+      },
+      "loss_pct": {
+        "warning": 0.0,
+        "critical": 2.0
+      }
+    }
+  }
+}

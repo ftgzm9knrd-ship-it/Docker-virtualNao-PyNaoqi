@@ -1,0 +1,90 @@
+{
+  "config": {
+    "artificial_delay_ms": 0.0, 
+    "artificial_delay_sizes": [
+      "small", 
+      "medium", 
+      "large"
+    ], 
+    "artificial_jitter_ms": 0.0, 
+    "poll_sleep_s": 0.001, 
+    "publish_interval_s": 0.2, 
+    "samples_per_payload": 50
+  }, 
+  "example": "06-pubsub-payload", 
+  "generated_at": "2026-12-21T00:23:33Z", 
+  "payloads": {
+    "large": {
+      "actual_bytes": 1000, 
+      "duplicates": 0, 
+      "expected": 50, 
+      "interarrival_ms": {
+        "mean": 611.523, 
+        "std": 0.68
+      }, 
+      "invalid": 0, 
+      "jitter_ms": 0.477, 
+      "key": "example/payload/large", 
+      "latency_ms": {
+        "max": 12.325, 
+        "mean": 11.344, 
+        "min": 10.533, 
+        "p50": 11.37, 
+        "p95": 12.284
+      }, 
+      "loss_pct": 0.0, 
+      "nominal_bytes": 1000, 
+      "received": 50
+    }, 
+    "medium": {
+      "actual_bytes": 100, 
+      "duplicates": 0, 
+      "expected": 50, 
+      "interarrival_ms": {
+        "mean": 611.477, 
+        "std": 0.779
+      }, 
+      "invalid": 0, 
+      "jitter_ms": 0.562, 
+      "key": "example/payload/medium", 
+      "latency_ms": {
+        "max": 2.331, 
+        "mean": 1.206, 
+        "min": 0.362, 
+        "p50": 1.177, 
+        "p95": 2.092
+      }, 
+      "loss_pct": 0.0, 
+      "nominal_bytes": 100, 
+      "received": 50
+    }, 
+    "small": {
+      "actual_bytes": 24, 
+      "duplicates": 0, 
+      "expected": 50, 
+      "interarrival_ms": {
+        "mean": 611.504, 
+        "std": 0.742
+      }, 
+      "invalid": 0, 
+      "jitter_ms": 0.581, 
+      "key": "example/payload/small", 
+      "latency_ms": {
+        "max": 2.439, 
+        "mean": 1.232, 
+        "min": 0.388, 
+        "p50": 1.18, 
+        "p95": 2.164
+      }, 
+      "loss_pct": 0.0, 
+      "nominal_bytes": 10, 
+      "received": 50
+    }
+  }, 
+  "poll_cycle_ms": {
+    "mean": 0.66, 
+    "p95": 0.772
+  }, 
+  "status": "complete", 
+  "synthetic": false
+}

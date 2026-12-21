@@ -1,514 +1,433 @@
-# Docker_Nao_Robot
+# Práctica 4 DevSecOps — CI del ejemplo 6 (latencia y jitter por tamaño de payload)
 
-Gracias a este proyecto es posible operar el robot [NAO-V5](http://doc.aldebaran.com/2-1/family/robots/dimensions_robot.html) de Aldebaran mediante el framework Naoqi, que solo ejecuta comandos en Python 2.7. Este framework (obsoleto desde 2020 junto con su versión de Python) no es ejecutable en dispositivos nuevos, y menos aún en arquitecturas ARM. Gracias a estos dos contenedores Docker y al entorno de desarrollo basado en [SpecialK](https://gitlab.com/Tetsuo-tek/SpecialK.git)/[SkRobot](https://gitlab.com/Tetsuo-tek/SkRobot.git) se ha logrado recrear un Nao virtual que integra el SDK naoqi_amd64 y un entorno de desarrollo con Python 2.7 y pynaoqi. En las carpetas `naoqi_virtual` y `naoqi_pySketch` se proporcionan los Dockerfiles que emulan un sistema Linux con arquitectura amd64. Simplemente construye estos dos Dockerfiles para crear una imagen ejecutable que dé vida a dos contenedores separados. A continuación se explica paso a paso cómo crear ambos contenedores.
+Fork de [fjrodl/Docker-virtualNao-PyNaoqi](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi).
+El README original del proyecto se conserva en [`README.original.md`](README.original.md).
 
-## Descarga del repositorio y los binarios del SDK
+Este trabajo añade un workflow de GitHub Actions que automatiza el **ejemplo 6** (publicación en
+ALMemory con payloads de 10, 100 y 1000 bytes), mide su comportamiento temporal y actúa como
+**Quality Gate**: informa al desarrollador si el rendimiento es normal, presenta una degradación
+moderada o es inaceptable, y diferencia estos casos de un fallo funcional.
 
-Los tarballs del SDK de NAOqi (~310 MB en total) están almacenados con [Git LFS](https://git-lfs.github.com/) y no vienen incluidos en el clon superficial. Antes de construir cualquier imagen, descárgalos:
+[![CI - Ejemplo 6](https://github.com/ftgzm9knrd-ship-it/Docker-virtualNao-PyNaoqi/actions/workflows/06-pubsub-payload.yml/badge.svg?branch=main)](https://github.com/ftgzm9knrd-ship-it/Docker-virtualNao-PyNaoqi/actions/workflows/06-pubsub-payload.yml)
+
+---
+
+## 1. Ficheros entregados
+
+| Fichero | Contenido |
+|---|---|
+| `.github/workflows/06-pubsub-payload.yml` | Workflow (push, pull_request y workflow_dispatch) |
+| `naoqi_pySketch/work/pubsub_payload_ci.py` | Ejemplo 6 instrumentado (el original `pubsub_payload.py` no se modifica) |
+| `ci/evaluate_payload.py` | Evaluador de umbrales: anotaciones, informe, código de salida |
+| `ci/thresholds.yml` | Umbrales configurables, separados de la lógica |
+| `ci/tests/test_evaluate_payload.py` | 22 pruebas del evaluador con datos sintéticos |
+| `ci/calibrate_thresholds.py` | Cálculo de estadísticos y umbrales sugeridos a partir de ejecuciones reales |
+| `calibration/` | Artefactos de las ejecuciones de calibración y `summary.csv` |
+| `evidence/` | Artefactos de los cuatro escenarios de validación |
+
+## 2. Cómo reproducirlo
+
+### En GitHub Actions
+
+- **Automático:** cualquier `push` o `pull_request` ejecuta el workflow con los parámetros por defecto.
+- **Manual:** *Actions → CI - Ejemplo 6 → Run workflow*. Parámetros disponibles:
+
+| Parámetro | Defecto | Uso |
+|---|---|---|
+| `samples` | 50 | Mensajes por tamaño de payload |
+| `interval` | 0.2 | Segundos entre publicaciones |
+| `artificial_delay_ms` | 0 | Retardo artificial por mensaje (escenarios de degradación) |
+| `artificial_delay_sizes` | small,medium,large | Payloads a los que se aplica el retardo |
+| `artificial_jitter_ms` | 0 | Retardo aleatorio adicional 0..N ms |
+| `simulate_comm_failure` | false | El publicador apunta a un puerto incorrecto (fallo funcional) |
+
+Con la CLI:
 
 ```bash
-# 1. Clona el repositorio
-git clone git@github.com:fjrodl/Docker-virtualNao-PyNaoqi.git
-cd Docker-virtualNao-PyNaoqi
+REPO=ftgzm9knrd-ship-it/Docker-virtualNao-PyNaoqi
+gh workflow run 06-pubsub-payload.yml -R "$REPO" --ref main -f artificial_delay_ms=3 -f artificial_delay_sizes=medium
+```
 
-# 2. Descarga los objetos de Git LFS (tarballs reales del SDK)
+Cada ejecución publica como artefacto `example6-results-<run_id>-<intento>` con
+`payload_metrics.json`, `payload_samples.csv`, `evaluation.json`, `evaluation.csv`, `report.md` y los
+logs del publicador, el suscriptor y el NAO virtual.
+
+### En local (Docker)
+
+```bash
 git lfs pull
+docker build --platform linux/amd64 -t nao:test ./naoqi_virtual
+docker build --platform linux/amd64 -t pynaoqi:test ./naoqi_pySketch
 
-# 3. Verifica que los archivos son binarios reales (no punteros de texto)
-file naoqi_virtual/naoqi-amd64-2.1.4.13.tar.bz2 naoqi_pySketch/pynaoqi-python2.7-2.1.4.13-linux64.tar.gz
-```
-
-Resultado esperado de `file`:
-```
-naoqi_virtual/naoqi-amd64-2.1.4.13.tar.bz2: bzip2 compressed data, block size = 900k
-naoqi_pySketch/pynaoqi-python2.7-2.1.4.13-linux64.tar.gz: gzip compressed data, ...
-```
-
-Si `git lfs` no está instalado, instálalo primero ([instrucciones](https://git-lfs.github.com/)). Sin los binarios reales, la extracción con `tar` fallará durante el `docker build`.
-
-## Creación del contenedor naoqi_virtual
-
-Entra en la carpeta naoqi_virtual y ejecuta el siguiente comando para crear la imagen:
-
-```bash
-cd naoqi_virtual
-
-docker buildx build --platform linux/amd64 -t nao .
-```
-
-Una vez creada la imagen, ejecuta el comando para crear el contenedor exponiendo el puerto 9559 en el que escucha el Nao:
-
-```bash
-docker run -it --name virtual_nao -p 9559:9559 nao
-```
-
-Al ejecutar este comando, el contenedor se iniciará y se ejecutará automáticamente el Nao virtual.
-
-## Creación del contenedor naoqi_pySketch
-
-Entra en la carpeta naoqi_pySketch y ejecuta el siguiente comando para crear la imagen:
-
-```bash
-docker buildx build --platform linux/amd64 -t pynaoqi .
-```
-
-Ahora procedemos a crear el contenedor habilitando la carpeta de trabajo como punto de comunicación entre la máquina anfitriona y el contenedor, con el comando que se muestra a continuación:
-
-```bash
-docker run -it --name naoqi_pySketch -v /ruta_absoluta/trabajo:/app pynaoqi
-```
-
-Si has seguido los pasos correctamente, todo estará listo, solo te deseamos mucha diversión.
-
-## Comprobar que el virtual Nao funciona
-
-Desde la carpeta `naoqi_virtual`:
-
-```bash
-# Arranca el Nao virtual en segundo plano
-docker run -d --name virtual_nao_check -p 9559:9559 nao
-
-# Espera unos segundos y verifica que ALMemory esté registrado
+docker run -d --platform linux/amd64 --name virtual_nao --network host nao:test
+sleep 20
+docker run -d --platform linux/amd64 --name payload_sub --network host \
+  -v "$(pwd)/naoqi_pySketch/work:/app" \
+  -e PYTHONPATH=/app:/naoqi/pynaoqi-python2.7-2.1.4.13-linux64 \
+  pynaoqi:test python2.7 /app/pubsub_payload_ci.py sub
 sleep 5
-docker logs virtual_nao_check 2>&1 | grep -E "NAOqi version|ALMemory|ServiceDirectory listener"
-
-# Verifica que el puerto 9559 está abierto
-ss -tlnp | grep 9559
-
-# Detén y limpia el contenedor de prueba
-docker stop virtual_nao_check && docker rm virtual_nao_check
-```
-
-Resultado esperado en los logs:
-```
-[I] ... core.naoqi: ..::: starting NAOqi version 2.1.4 :::..
-[I] ... qimessaging.servicedirectory: ServiceDirectory listener created on tcp://0.0.0.0:9559
-[I] ... qimessaging.servicedirectory: Registered Service "ALMemory" (#4)
-```
-
-## Publish / Subscribe con ALMemory
-
-Hay seis ejemplos completos de publish/subscribe en la carpeta `naoqi_pySketch/work/`:
-
-- [![Ejemplo 1](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-1-pubsub.yml/badge.svg?branch=main)](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-1-pubsub.yml) `pubsub_publisher.py` / `pubsub_subscriber.py` — ejemplo 1: contador creciente publicado en `example/test/counter`.
-- [![Ejemplo 2](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-2-latency.yml/badge.svg?branch=main)](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-2-latency.yml) `pubsub_latency.py` — ejemplo 2: medición de **latencia y jitter** mediante intervalos de llegada en `example/latency/seq`.
-- [![Ejemplo 3](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-3-subscribe-event.yml/badge.svg?branch=main)](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-3-subscribe-event.yml) `subscribe_event.py` (+ `nao_subscribe_event_callback.py`) — ejemplo 3: **subscribeToEvent**, suscripcion a eventos de ALMemory en `example/subscribe_event/demo`.
-- [![Ejemplo 4](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-4-albroker.yml/badge.svg?branch=main)](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-4-albroker.yml) `nao_broker_demo.py` (+ `nao_broker_module.py`) — ejemplo 4: **ALBroker**, modulos Python como servicios remotos.
-- [![Ejemplo 5](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-5-multithread.yml/badge.svg?branch=main)](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-5-multithread.yml) `nao_multiprocessing_demo.py` — ejemplo 5: **multihilo / multiproceso** con ALMemory (ROS 2 vs NAOqi).
-- `pubsub_payload.py` — ejemplo 6: **latencia y jitter con diferentes tamaños de payload** (sin accion de GitHub Actions asociada).
-
-### [![Ejemplo 1](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-1-pubsub.yml/badge.svg?branch=main)](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-1-pubsub.yml) Ejemplo 1: contador (pub/sub básico)
-
-**1. Arranca el virtual Nao (servidor):**
-
-```bash
-cd naoqi_virtual
-docker run -d --name virtual_nao -p 9559:9559 nao
-sleep 5
-```
-
-**2. Arranca el suscriptor:**
-
-Desde la raíz del repositorio (`Docker-virtualNao-PyNaoqi/`):
-
-```bash
-docker run -d --name pubsub_subscriber --network host \
-  -v $(pwd)/naoqi_pySketch/work:/app \
+docker run --rm --platform linux/amd64 --network host \
+  -v "$(pwd)/naoqi_pySketch/work:/app" \
   -e PYTHONPATH=/app:/naoqi/pynaoqi-python2.7-2.1.4.13-linux64 \
-  pynaoqi:test python2.7 /app/pubsub_subscriber.py
+  pynaoqi:test python2.7 /app/pubsub_payload_ci.py pub
+docker wait payload_sub
+
+pip3 install pyyaml
+python3 ci/evaluate_payload.py --metrics naoqi_pySketch/work/results/payload_metrics.json \
+  --thresholds ci/thresholds.yml --out-dir naoqi_pySketch/work/results
+python3 -m unittest discover -s ci/tests -v
+
+docker rm -f virtual_nao payload_sub
 ```
 
-Salida esperada (`docker logs pubsub_subscriber`):
-```
-Conectado a ALMemory en 127.0.0.1:9559
-Suscrito a eventos de 'example/test/counter' (callback nao_memory_callback.on_memory_changed)
-Esperando publicaciones en 'example/test/counter'. Ctrl+C para salir.
-```
-
-**3. Arranca el publicador:**
-
-```bash
-docker run --rm --network host \
-  -v $(pwd)/naoqi_pySketch/work:/app \
-  -e PYTHONPATH=/app:/naoqi/pynaoqi-python2.7-2.1.4.13-linux64 \
-  pynaoqi:test python2.7 /app/pubsub_publisher.py
-```
-
-Salida esperada:
-```
-Conectado a ALMemory en 127.0.0.1:9559
-Publicando en 'example/test/counter' cada 2.0 s. Ctrl+C para salir.
-
-[PUBLISHED] example/test/counter = 1
-[PUBLISHED] example/test/counter = 2
-...
-```
-
-El suscriptor recibirá cada valor mediante su callback de NAOqi:
-```
-[SUSCRIBED] example/test/counter = 1  (mensaje: ...)
-[SUSCRIBED] example/test/counter = 2  (mensaje: ...)
-```
-
-## Flujo del ejemplo subscribeToEvent (ejemplo 3)
-
-```mermaid
-sequenceDiagram
-    participant C as Contenedor pynaoqi
-    participant S as Suscriptor subscribe_event.py
-    participant M as Módulo callback nao_subscribe_event_callback.py
-    participant A as ALMemory (NAOqi, :9559)
-    participant P as Publicador (hilo interno)
-
-    S->>A: ALProxy("ALMemory", ip, 9559)
-    S->>A: subscribeToEvent(clave, modulo, metodo)
-    A->>M: registra callback
-    note over P: bucle insertData(clave, contador)
-    P->>A: insertData(clave, valor)
-    A->>M: on_event_changed(clave, valor, mensaje)
-    M-->>S: imprime [EVENTO] clave=... valor=...
-    note over S: bucle time.sleep(0.5) mantiene vivo
-    S->>A: unsubscribeToEvent(clave, modulo)  (Ctrl+C)
-```
-
-### [![Ejemplo 2](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-2-latency.yml/badge.svg?branch=main)](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-2-latency.yml) Ejemplo 2: latencia y jitter
-
-**1. Arranca el suscriptor de latencia:**
-
-```bash
-docker run -d --name pubsub_latency_sub --network host \
-  -v $(pwd)/naoqi_pySketch/work:/app \
-  -e PYTHONPATH=/app:/naoqi/pynaoqi-python2.7-2.1.4.13-linux64 \
-  pynaoqi:test python2.7 /app/pubsub_latency.py sub
-```
-
-**2. Arranca el publicador de timestamps:**
-
-```bash
-docker run --rm --network host \
-  -v $(pwd)/naoqi_pySketch/work:/app \
-  -e PYTHONPATH=/app:/naoqi/pynaoqi-python2.7-2.1.4.13-linux64 \
-  pynaoqi:test python2.7 /app/pubsub_latency.py pub
-```
-
-Salida esperada del suscriptor:
-```
-[SUSCRIBED] example/latency/ts = 1733936400000000  latencia = 1250 us  (muestra 1)
-[SUSCRIBED] example/latency/ts = 1733936400500000  latencia = 980 us   (muestra 2)
-...
-[STATS] ultimas 20 muestras: latencia_media = 1100.0 us, jitter = 150.0 us
-[RESUMEN] latencia_media = 1100.0 us
-[RESUMEN] latencia_min = 800 us
-[RESUMEN] latencia_max = 1400 us
-[RESUMEN] jitter (desv. est.) = 150.0 us
-```
-
-### [![Ejemplo 4](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-4-albroker.yml/badge.svg?branch=main)](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-4-albroker.yml) Ejemplo 4: ALBroker (modulos Python como servicios remotos)
-
-**Enunciado del ejercicio:**
-
-El objetivo es comprender cómo NAOqi expone funcionalidad como servicios remotos.
-En NAOqi 2.1 el registro de módulos Python como servicios remotos se realiza a
-través del servicio directorio de `qi` (el mecanismo vigente; `ALBroker` y
-`ALModule` se conservan por compatibilidad). El alumno debe:
-
-1. Crear un módulo Python (`nao_broker_module.py`) con al menos dos métodos
-   públicos invocables de forma remota, por ejemplo:
-     - `saludar(nombre) -> str`: devuelve un saludo personalizado.
-     - `sumar(a, b) -> int`: devuelve la suma de dos enteros.
-2. Levantar un broker basado en `qi.Session` en el puerto `55555`
-   (`listenStandalone`) conectado al NAO virtual (`127.0.0.1:9559`) y registrar
-   el módulo con `registerService`, p. ej. `ModuloSaludo`.
-3. Desde un cliente separado, conectarse al servicio directorio del broker
-   (`qi.Session().connect("tcp://127.0.0.1:55555")`), obtener el servicio con
-   `session.service("ModuloSaludo")` y llamar a `saludar()` y `sumar()`.
-4. Publicar un valor en `ALMemory` desde el cliente (`raiseEvent`) para disparar
-   un evento que el módulo reciba mediante su callback (`onSaludoDisparado`),
-   verificando que la comunicación bidireccional funciona.
-
-**Conceptos clave:**
-- El servicio directorio de `qi` es el punto de entrada que registra el módulo
-  Python como servicio remoto (sucesor del `ALBroker` clásico).
-- Los métodos públicos del objeto Python quedan expuestos como métodos remotos.
-- Otros procesos pueden invocarlos conectándose al puerto del broker y usando
-  `session.service(nombre_modulo)`.
-- El broker escucha en un puerto propio (`55555`) y se conecta al NAO en el
-  puerto `9559`.
-- En NAOqi 2.1 `insertData` no dispara eventos: para disparar un evento hay que
-  usar `raiseEvent`.
-
-**1. Arranca el broker (registra el modulo en NAOqi):**
-
-```bash
-docker run -d --name nao_broker --network host \
-  -v $(pwd)/naoqi_pySketch/work:/app \
-  -e PYTHONPATH=/app:/naoqi/pynaoqi-python2.7-2.1.4.13-linux64 \
-  pynaoqi:test python2.7 /app/nao_broker_demo.py broker
-```
-
-Salida esperada:
-```
-Broker escuchando en 0.0.0.0:55555, conectado a NAO 127.0.0.1:9559
-Modulo 'ModuloSaludo' registrado en el broker.
-Broker listo. Esperando llamadas de clientes. Ctrl+C para salir.
-```
-
-**2. Ejecuta el cliente (llama a los metodos remotos):**
-
-```bash
-docker run --rm --network host \
-  -v $(pwd)/naoqi_pySketch/work:/app \
-  -e PYTHONPATH=/app:/naoqi/pynaoqi-python2.7-2.1.4.13-linux64 \
-  pynaoqi:test python2.7 /app/nao_broker_demo.py client
-```
-
-Salida esperada del cliente:
-```
-Conectado al modulo remoto 'ModuloSaludo' en el puerto 55555
-[CLIENTE] saludar('alumno') -> 'Hola, alumno!'
-[CLIENTE] sumar(21, 21) -> 42
-[CLIENTE] Publicado en 'example/broker/saludo' para disparar el evento.
-
-Cliente terminado.
-```
-
-Y en los logs del broker se ve el modulo invocado y el evento recibido:
-```
-[MODULO] saludar('alumno') -> 'Hola, alumno!'
-[MODULO] sumar(21, 21) -> 42
-[EVENTO-BROKER] valor='evento desde ALBroker'
-```
-
-## Multihilo / Multiproceso en NAOqi (ROS 2 vs NAOqi)
-
-NAOqi y ROS 2 gestionan la concurrencia de forma distinta. ROS 2 se basa en
-DDS + executores (single/multi-threaded) con callback groups; NAOqi se basa
-en el framework qi, ALBroker y ALMemory, donde los callbacks de eventos
-disparan en hilos propios del framework.
-
-### Figura 1: Multiproceso / multihilo en ROS 2
-
-```mermaid
-graph TD
-    subgraph NA["Nodo A"]
-        subgraph CGA1["Callback Group A1 [Mutuamente excluyente]"]
-            cbA1[Callback timer]
-            cbA2[Callback suscriptor]
-        end
-    end
-    subgraph NB["Nodo B"]
-        subgraph CGB1["Callback Group B1 [Reentrante]"]
-            cbB1[Callback servicio]
-            cbB2[Callback suscriptor]
-        end
-    end
-    EXEC[Executor MultiThreaded<br/>pool de hilos]
-    DDS[(DDS Middleware<br/>hilos de red)]
-
-    NA --> EXEC
-    NB --> EXEC
-    DDS --> NA
-    DDS --> NB
-    EXEC -.-> cbA1
-    EXEC -.-> cbA2
-    EXEC -.-> cbB1
-    EXEC -.-> cbB2
-
-    style EXEC fill:#f9f,stroke:#333
-    style DDS fill:#bbf,stroke:#333
-```
-
-**Puntos clave ROS 2:**
-- Cada `Nodo` puede tener uno o más `CallbackGroup`.
-- Un `Executor` (SingleThreaded o MultiThreaded) ejecuta los callbacks desde
-  su pool de hilos.
-- Los grupos **mutuamente excluyentes** no ejecutan dos callbacks del mismo
-  grupo a la vez; los **reentrantes** sí permiten concurrencia.
-- DDS mantiene hilos de red propios que entregan los mensajes al executor.
+En un Mac con Apple Silicon las imágenes (solo amd64) se ejecutan emuladas: sirve para comprobar
+el funcionamiento, pero sus tiempos no son comparables con los del runner y no se usan para
+calibrar umbrales.
 
 ---
 
-### Figura 2: Multihilo en NAOqi
+## 3. Análisis del ejemplo original
 
-```mermaid
-graph TD
-    subgraph NQ["NAOqi Framework (qi / ALBroker)"]
-        subgraph AB["ALBroker (puerto 55555)"]
-            Modulo[ModuloSaludo ALModule<br/>metodos remotos expuestos]
-        end
-        subgraph AM["ALMemory (ServiceDirectory + ALMemory :9559)"]
-            Evento[Evento example/multithread/contador]
-        end
-        HN[Hilo NAOqi 1<br/>callback on_event_changed]
-        HN2[Hilo NAOqi 2<br/>callback on_event_changed]
-    end
-    subgraph CT["Contenedor pynaoqi (Python 2.7 + GIL)"]
-        HP[Hilo publicador<br/>insertData cada 1 s]
-        HW[Hilo worker Python<br/>procesa cola + lock]
-        Cola[(Queue.Queue<br/>cola thread-safe)]
-    end
+Antes de automatizarlo se ejecutó `pubsub_payload.py` tal como está en el repositorio
+(45 s de publicación). Resultado del suscriptor:
 
-    HP --> AM
-    AM --> Evento
-    Evento -.-> HN
-    Evento -.-> HN2
-    HN --> Cola
-    HN2 --> Cola
-    Cola --> HW
-    Modulo -.-> AB
-    AB -.-> AM
-
-    style NQ fill:#f9f,stroke:#333
-    style CT fill:#bbf,stroke:#333
-    style Cola fill:#bfb,stroke:#333
+```
+example/payload/large  (grande):  14 muestras, intervalo_medio=2943975.3 us, jitter=238612.2 us
+example/payload/small  (pequeno): 14 muestras, intervalo_medio=3010372.6 us, jitter=8399.9 us
+example/payload/medium (mediano): 14 muestras, intervalo_medio=3008305.1 us, jitter=11260.5 us
 ```
 
-**Puntos clave NAOqi:**
-- `ALBroker` es el punto de entrada que registra módulos Python
-  (`ALModule`) en el servicio directorio de NAOqi.
-- Los callbacks de `ALMemory` (via `subscribeToEvent`) se invocan desde
-  **hilos internos de NAOqi**, no desde el hilo principal de Python.
-- Python 2.7 tiene un **GIL**, por lo que el estado compartido entre el
-  callback (hilo NAOqi) y el hilo worker debe protegerse con un `Lock`.
-- Lo recomendable es que el callback solo encole el evento y que un hilo
-  worker de Python lo procese, evitando trabajo pesado dentro del callback.
+Conclusiones:
+
+1. **No mide latencia extremo a extremo.** Mide el *intervalo entre llegadas* de mensajes de la
+   misma clave y llama "jitter" a su desviación estándar.
+2. **El intervalo (~3 s) lo impone el propio publicador**, que duerme 1 s tras cada clave
+   (3 claves × 1 s). No refleja el comportamiento del middleware, y no coincide con los ~1 ms del
+   README original.
+3. **El payload "pequeño" mide 15 bytes, no 10**: la cabecera `payload-000001-` ya ocupa 15
+   caracteres.
+4. **El jitter de "large" (238 ms) es un artefacto de medida.** Su última muestra llegó a los
+   2,1 s en lugar de a los 3 s: `timeout` envía SIGTERM, la señal interrumpe el `time.sleep()` en
+   curso (Python 2) y el bucle publica *large* antes de tiempo. Sin esa muestra, el jitter de large
+   es ~10 ms, como el de los demás. La conclusión ingenua "a más payload, más jitter" sería falsa.
+5. El script no termina solo y su salida no es procesable automáticamente.
+
+## 4. Instrumentación (`pubsub_payload_ci.py`)
+
+Siguiendo la sección 6 del enunciado, se crea una versión instrumentada:
+
+- **Formato del payload:** `seq|t_envío_us|xxxx…`, con relleno hasta el tamaño nominal
+  (10/100/1000 B). El timestamp viaja como texto porque ALMemory (NAOqi 2.1) trunca los enteros a
+  32 bits.
+- **Número fijo de mensajes** por tamaño (`PAYLOAD_SAMPLES`); el publicador termina solo y su
+  `sleep` es resistente a señales, lo que elimina el artefacto del punto 4 anterior.
+- **Suscriptor:** imprime `READY` cuando está preparado, ignora valores de ejecuciones anteriores,
+  termina al recibir el último `seq` de los tres tamaños (código 0) o por timeout (código 3) y
+  escribe `results/payload_metrics.json` y `results/payload_samples.csv` (muestras crudas).
+- **Retardo y jitter artificiales** opcionales, aplicados *después* de tomar el timestamp, para
+  reproducir degradaciones controladas.
+
+### Definición de las métricas (por payload)
+
+| Métrica | Definición |
+|---|---|
+| Latencia | `t_llegada − t_envío` de cada mensaje (ms) |
+| Latencia media | media aritmética de las latencias |
+| Latencia P95 | percentil 95 por el método *nearest-rank* |
+| Jitter | desviación estándar muestral de la latencia (ms) |
+| Intervalo entre llegadas | `t_llegada(n) − t_llegada(n−1)`: solo informativo, refleja la cadencia del publicador |
+| Pérdida | `(esperados − recibidos) / esperados × 100` (detectada con `seq`) |
+
+### Limitaciones
+
+- **Reloj compartido:** la latencia es válida porque publicador y suscriptor se ejecutan en la
+  misma máquina (`--network host`). Entre máquinas distintas haría falta sincronización (PTP/NTP)
+  o medir ida y vuelta.
+- **Sondeo:** el suscriptor consulta ALMemory con `getData` cada ~1 ms. La latencia medida incluye
+  hasta un ciclo de sondeo (3 llamadas `getData` + espera), cuyo valor se guarda en
+  `poll_cycle_ms`. Con latencias de ~1 ms, la resolución de la medida es del mismo orden que lo
+  medido. Una alternativa más precisa sería un callback real con `ALBroker`/`ALModule` (ejemplo 4).
+- **Tamaño mínimo:** la cabecera ocupa ~24 B, así que el payload "small" real es de 24 B
+  (`actual_bytes` en el JSON).
+- Con `sleep` antes de `insertData`, el retardo artificial también ralentiza ligeramente la
+  cadencia de publicación; no afecta a la latencia de los otros payloads.
 
 ---
 
-### [![Ejemplo 5](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-5-multithread.yml/badge.svg?branch=main)](https://github.com/fjrodl/Docker-virtualNao-PyNaoqi/actions/workflows/ci-example-5-multithread.yml) Ejemplo 5: multihilo con ALMemory
+## 5. Diseño del workflow
 
-`nao_multiprocessing_demo.py` combina publicador, suscriptor y worker:
-
-```bash
-docker run --rm --network host \
-  -v $(pwd)/naoqi_pySketch/work:/app \
-  -e PYTHONPATH=/app:/naoqi/pynaoqi-python2.7-2.1.4.13-linux64 \
-  pynaoqi:test python2.7 /app/nao_multiprocessing_demo.py
+```mermaid
+flowchart TD
+  T[evaluator-tests: pruebas sintéticas] --> A[Checkout + Git LFS + verificación de binarios]
+  A --> B[Build nao:test y pynaoqi:test]
+  B --> C[Arrancar NAO virtual]
+  C --> D[Puerto 9559 + ida y vuelta real en ALMemory]
+  D --> E[Arrancar suscriptor y esperar READY]
+  E --> F[Publicador: 3 payloads]
+  F --> G[Verificación funcional y estadísticas]
+  G --> H[Evaluador: umbrales, anotaciones, informe]
+  H --> I[Logs + artefactos — siempre]
+  I --> J[Limpieza de contenedores — siempre]
 ```
 
-Salida esperada:
-```
-Conectado a ALMemory en 127.0.0.1:9559
-Suscrito a eventos de 'example/multithread/contador'.
-Multihilo NAOqi activo. Ctrl+C para salir.
+| Requisito | Implementación |
+|---|---|
+| RF01 | `actions/checkout` con `lfs: true` + comprobación de que los `.tar` no son punteros LFS |
+| RF02 | `docker build --platform linux/amd64` de las dos imágenes |
+| RF03–RF04 | NAO con `--network host`; espera al puerto 9559 y prueba `insertData`/`getData` en ALMemory (un puerto abierto no garantiza que el middleware responda) |
+| RF05 | Suscriptor en segundo plano; se espera la línea `READY` y se falla si el contenedor muere antes |
+| RF06 | Publicador con los tres tamaños y número fijo de mensajes |
+| RF07–RF08 | Conexión, `PUB-DONE`, código 0 del suscriptor, los tres tamaños recibidos y JSON generado |
+| RF09 | `upload-artifact` con `if: always()` (también ante fallos y cancelaciones) |
+| RF10 | `docker stop/rm` con `if: always()` |
+| RF11–RF17 | `ci/evaluate_payload.py` + `ci/thresholds.yml` (ver sección 6) |
+| RF18 | Job `evaluator-tests` (datos sintéticos) + cuatro escenarios reales (sección 8) |
+| RF19 | Códigos de salida distintos: 1 = rendimiento, 2 = funcional |
 
-[PUBLISHER] example/multithread/contador = 1
-[WORKER] clave='example/multithread/contador' valor=1  (procesados=1, compartido=1)
-[PUBLISHER] example/multithread/contador = 2
-[WORKER] clave='example/multithread/contador' valor=2  (procesados=2, compartido=2)
-...
-Total eventos procesados: N
-Ejemplo multihilo detenido.
-```
+Decisiones de diseño:
 
-### Ejemplo 6: latencia y jitter con diferentes tamaños de payload
+- **`evaluator-tests` va antes** del experimento (`needs`): si el evaluador está roto, no se gastan
+  minutos construyendo imágenes.
+- **Concurrencia:** en `push`/`pull_request`, un run nuevo cancela al anterior de la misma rama.
+  Las ejecuciones manuales tienen grupo propio, para poder lanzar escenarios en paralelo sin que se
+  cancelen entre sí.
+- **Cancelación ≠ fallo:** la verificación y el evaluador solo se ejecutan si el run no se ha
+  cancelado (`!cancelled()`) y, en el caso de la verificación, si el suscriptor llegó a arrancar.
+  Así una cancelación no genera falsos errores funcionales.
+- Acciones en versiones con Node 24 (`checkout@v5`, `setup-python@v6`, `upload-artifact@v6`), para
+  que el escenario normal no muestre advertencias de deprecación.
 
-**Nota:** este ejemplo **no tiene accion de GitHub Actions** asociada; ejecútalo manualmente.
+## 6. Evaluador y Quality Gates
 
-El objetivo es observar el compromiso (trade-off) al cambiar el tamaño del paquete publicado en ALMemory: a mayor tamano de payload, mayor latencia y jitter.
+Cada métrica de cada payload se evalúa por separado:
 
-**1. Arranca el suscriptor de payloads:**
+| Nivel | Condición | Anotación | Estado final |
+|---|---|---|---|
+| INFO | `valor ≤ warning` | `::notice::` | Correcto |
+| WARNING | `warning < valor ≤ crítico` | `::warning::` | Correcto con advertencias (código 0) |
+| ERROR rendimiento | `valor > crítico` | `::error::` | Fallido (código 1) |
+| ERROR funcional | datos ausentes o inválidos, experimento incompleto, verificación fallida o umbrales mal configurados | `::error::` | Fallido (código 2) |
 
-```bash
-docker run -d --name pubsub_payload_sub --network host \
-  -v $(pwd)/naoqi_pySketch/work:/app \
-  -e PYTHONPATH=/app:/naoqi/pynaoqi-python2.7-2.1.4.13-linux64 \
-  pynaoqi:test python2.7 /app/pubsub_payload.py sub
-```
+- Un valor **igual** al umbral pertenece al nivel inferior: el umbral es el máximo admitido.
+- El estado global es la **mayor gravedad** detectada; se conservan todos los avisos aunque haya
+  un error crítico.
+- Cada mensaje indica **métrica, payload, valor observado, umbral y gravedad**, más una orientación
+  para el desarrollador.
+- Si un payload no recibe ningún mensaje, se emite un único error funcional y **no se evalúa su
+  rendimiento** (evita presentar "pérdida 100 %" como problema de rendimiento cuando la causa es un
+  fallo de comunicación).
+- Una anotación `::error::` no hace fallar el workflow por sí sola: el evaluador termina con
+  código distinto de cero cuando corresponde.
+- Salidas: informe Markdown en `GITHUB_STEP_SUMMARY` y `report.md`, `evaluation.json`,
+  `evaluation.csv` y variables `overall`, `performance` y `functional` en `GITHUB_OUTPUT`.
 
-**2. Arranca el publicador de payloads:**
+## 7. Umbrales y su justificación
 
-```bash
-docker run --rm --network host \
-  -v $(pwd)/naoqi_pySketch/work:/app \
-  -e PYTHONPATH=/app:/naoqi/pynaoqi-python2.7-2.1.4.13-linux64 \
-  pynaoqi:test python2.7 /app/pubsub_payload.py pub
-```
+### Calibración
 
-El publicador escribe en tres claves independientes (`example/payload/small`, `example/payload/medium`, `example/payload/large`) con strings de aproximadamente 10, 100 y 1000 bytes respectivamente. El suscriptor mide el intervalo de llegada y el jitter para cada clave, mostrando por pantalla la diferencia de comportamiento segun el tamano del paquete.
+Se lanzaron ejecuciones reales en `ubuntu-latest` (50 mensajes por tamaño, intervalo 0,2 s, sin
+retardo artificial) en **dos franjas horarias** (00:18–00:32 y 10:00–10:22 UTC), para recoger la
+variabilidad de los runners. `ci/calibrate_thresholds.py` descarta ejecuciones sintéticas,
+incompletas o con retardo artificial y calcula los estadísticos entre ejecuciones.
 
-Salida esperada del suscriptor (extracto):
-```
-[SUSCRIBED] example/payload/small (tamano=pequeno, len=20, muestra 1, llegada=850 us)
-[SUSCRIBED] example/payload/medium (tamano=mediano, len=110, muestra 1, llegada=1200 us)
-[SUSCRIBED] example/payload/large (tamano=grande, len=1010, muestra 1, llegada=2500 us)
-...
-[STATS] example/payload/small (tamano=pequeno): intervalo_medio=980.0 us, jitter=45.0 us
-[STATS] example/payload/medium (tamano=mediano): intervalo_medio=1020.0 us, jitter=110.0 us
-[STATS] example/payload/large (tamano=grande): intervalo_medio=1150.0 us, jitter=320.0 us
-```
+> TODO: sustituir esta tabla por la salida de
+> `python3 ci/calibrate_thresholds.py calibration/` con las 8 ejecuciones.
 
-### Limpieza
+| Payload | Métrica | n | Media | Desv. | Mín | Máx |
+|---|---|---|---|---|---|---|
+| small | latencia media (ms) | 4 | 1,252 | 0,191 | 0,996 | 1,459 |
+| small | latencia P95 (ms) | 4 | 2,051 | 0,236 | 1,741 | 2,314 |
+| small | jitter (ms) | 4 | 0,517 | 0,043 | 0,479 | 0,555 |
+| medium | latencia media (ms) | 4 | 1,234 | 0,271 | 0,953 | 1,556 |
+| medium | latencia P95 (ms) | 4 | 1,983 | 0,279 | 1,694 | 2,312 |
+| medium | jitter (ms) | 4 | 0,466 | 0,055 | 0,407 | 0,519 |
+| large | latencia media (ms) | 4 | 1,280 | 0,215 | 1,018 | 1,503 |
+| large | latencia P95 (ms) | 4 | 2,041 | 0,250 | 1,729 | 2,246 |
+| large | jitter (ms) | 4 | 0,501 | 0,044 | 0,463 | 0,565 |
 
-```bash
-docker stop virtual_nao pubsub_subscriber pubsub_latency_sub 2>/dev/null
-docker rm virtual_nao pubsub_subscriber pubsub_latency_sub 2>/dev/null
-```
+Pérdida observada: 0 % en todas las ejecuciones.
 
-## Notas importantes
+### Regla aplicada
 
-- **Arquitectura:** el SDK NAOqi (`naoqi-amd64-2.1.4.13-linux64`) y la imagen base `python:2.7` son **solo amd64**, por lo que la imagen debe construirse con `--platform linux/amd64`. Construir para `arm64` no funcionará con estos binarios.
-- **Tarballs del SDK (Git LFS):** `naoqi-amd64-2.1.4.13.tar.bz2` (y `pynaoqi-*.tar.gz` en `naoqi_pySketch`) están rastreados por Git LFS (véase `.gitattributes`). Antes de construir, asegúrate de que los archivos binarios reales estén presentes en el árbol de trabajo (por ejemplo, `git lfs pull`). Los punteros comprometidos (~133 bytes) no son archivos válidos y la extracción con `tar` fallará.
-- **Base image:** `python:2.7` está basada en Debian buster (EOL); sus repositorios se movieron a `archive.debian.org`, lo cual ya está corregido en el `Dockerfile`.
-- **Sin hardware:** no se ejecuta el robot como daemon por defecto para evitar actuación sobre hardware físico. Los ejemplos se validan contra el contenedor `nao:test` corriendo en localhost.
+- `warning = max(media + 3·desv, 1,5 × máximo observado)`, redondeado hacia arriba a 0,5 ms.
+  Con datos aproximadamente normales, `media + 3σ` deja fuera menos del 0,2 % de las ejecuciones
+  sanas; el factor `1,5 × máximo` protege cuando hay pocas ejecuciones y σ se infraestima.
+- `crítico = 3 × warning`: solo una degradación clara, varias veces por encima del
+  comportamiento habitual, bloquea el pipeline.
+- Pérdida: 0 % / 2 % fijos. En localhost no debe perderse ningún mensaje, así que cualquier
+  pérdida merece revisión, pero solo una pérdida apreciable se considera inaceptable.
+- Los tres payloads se comportan igual (diferencias menores que la variación entre ejecuciones),
+  por lo que se usan los **mismos umbrales para todos**; el fichero admite umbrales por payload si
+  en el futuro fueran necesarios.
 
-## Licencia y componentes de terceros
+### Umbrales resultantes (`ci/thresholds.yml`)
 
-El código propio de este repositorio (Dockerfiles, scripts de Python,
-ejemplos de publish/subscribe, `subscribeEvent`, `ALBroker`, multihilo y
-documentación) se distribuye bajo la [Licencia MIT](LICENSE).
+| Métrica | Normal | Advertencia | Crítico |
+|---|---|---|---|
+| Latencia media | ≤ 2,5 ms | > 2,5 y ≤ 7,5 ms | > 7,5 ms |
+| Latencia P95 | ≤ 3,5 ms | > 3,5 y ≤ 10,5 ms | > 10,5 ms |
+| Jitter | ≤ 1,0 ms | > 1,0 y ≤ 3,0 ms | > 3,0 ms |
+| Pérdida | 0 % | > 0 y ≤ 2 % | > 2 % |
 
-Este proyecto depende de componentes de terceros con condiciones propias:
+Estos umbrales describen el comportamiento de **este experimento en runners compartidos de
+GitHub**; no son requisitos de tiempo real de una aplicación robótica.
 
-- **SDK NAOqi y pynaoqi** (Aldebaran / SoftBank Robotics): software
-  propietario distribuido únicamente en binario. Los tarballs se obtienen
-  mediante Git LFS y no son código abierto; su uso está sujeto a los términos
-  del fabricante. Este repositorio no los incluye ni los redistribuye como
-  fuente.
-- **`nao-publisher-template.py`**: template original de SkRobot /
-  SpecialK (Daniele Di Ottavio, Tetsuo-tek), distribuido bajo
-  **CC BY-NC-ND 4.0** (Atribución - No Comercial - Sin Obras Derivadas).
-  Se conserva únicamente como referencia; no se deriva código nuevo de él.
+---
 
-## Estructura del repositorio
+## 8. Validación de escenarios
 
-```
-naoqi_virtual/          # Dockerfile y SDK del Nao virtual (puerto 9559)
-naoqi_pySketch/         # Dockerfile del entorno de desarrollo (pynaoqi, PySketch, pck)
-  work/
-    pubsub_publisher.py           # ejemplo 1: publicador de contador
-    pubsub_subscriber.py          # ejemplo 1: suscriptor de contador
-    pubsub_latency.py             # ejemplo 2: medicion de latencia y jitter
-    nao_memory_callback.py        # modulo de callback para ejemplo 1
-    subscribe_event.py            # ejemplo 3: subscribeToEvent (ALMemory)
-    nao_subscribe_event_callback.py  # modulo de callback para ejemplo 3
-    nao_broker_demo.py            # ejemplo 4: ALBroker (broker + cliente)
-    nao_broker_module.py          # modulo ALModule para ejemplo 4
-    nao_multiprocessing_demo.py   # ejemplo 5: multihilo con ALMemory
-    pubsub_payload.py               # ejemplo 6: latencia y jitter con diferentes payloads (sin CI)
-    nao-publisher-template.py     # template original de SkRobot
-boost/                  # librerias boost 1.55 para runtime de NAOqi
-Dockerfile
-README.md               # este archivo (landing, espanol)
-README.es.md            # copia en espanol (mantenida por compatibilidad)
-PLAN.md                 # plan y evidencia de verificacion
-.gitignore
-```
+| Escenario | Configuración | Resultado esperado | Ejecución | Resultado obtenido |
+|---|---|---|---|---|
+| 1. Funcionamiento normal | por defecto (push) | Correcto sin advertencias | [50701855928](https://github.com/ftgzm9knrd-ship-it/Docker-virtualNao-PyNaoqi/actions/runs/50701855928) | ✅ 3 `notice`, estado INFO, código 0 |
+| 2. Degradación moderada | `artificial_delay_ms=3`, `medium` | Correcto con advertencias | [50700043228](https://github.com/ftgzm9knrd-ship-it/Docker-virtualNao-PyNaoqi/actions/runs/50700043228) | ✅ 3 `warning` (medium) y 2 `notice` (small, large), estado WARNING, código 0 |
+| 3. Degradación crítica | `artificial_delay_ms=10`, `large` | Fallido por rendimiento | [50700068688](https://github.com/ftgzm9knrd-ship-it/Docker-virtualNao-PyNaoqi/actions/runs/50700068688) | ✅ large: media 11,34 ms (> 7,5) y P95 12,28 ms (> 10,5) en `error`; small y medium `notice`; PERFORMANCE_ERROR, código 1 |
+| 4. Fallo de comunicación | `simulate_comm_failure=true` | Fallido por error funcional | [50698437035](https://github.com/ftgzm9knrd-ship-it/Docker-virtualNao-PyNaoqi/actions/runs/50698437035) | ✅ publicador sin conexión al puerto 9999, suscriptor por timeout (código 3), 0/50 mensajes; FUNCTIONAL_ERROR, código 2 |
 
-## Contexto académico
+> TODO: completar en el escenario 2 los valores de latencia media, P95 y jitter de *medium*
+> (paso "Evaluar umbrales" del run 50700043228).
 
-Este repositorio se utiliza para las prácticas de **middleware para el diseño de
-software en robots** del máster universitario en **Robótica e Inteligencia
-Artificial (MU-Robotica e Inteligencia Artificial)** de la
-[Universidad de León](https://www.unileon.es/estudiantes/oferta-academica/masteres/mu-robotica-e-inteligencia-artificial/plan-estudios?id=1751007&cursoa=2026&te=M).
+Observaciones:
 
-Los ejemplos cubren publish/subscribe con ALMemory, suscripción a eventos
-(`subscribeToEvent`), ALBroker con módulos Python remotos y modelos de
-concurrencia (multihilo con locks y colas), comparados con ROS 2.
+- **Escenario 3:** un retardo **fijo** desplaza la latencia pero no aumenta el jitter, que se
+  mantiene dentro de límites. El evaluador aísla el problema en el payload afectado.
+- **Escenario 3 repetido:** dos ejecuciones con la misma configuración dieron 11,21/12,04 ms y
+  11,34/12,28 ms (media/P95): el resultado es reproducible.
+- **Escenario 4:** el fallo se informa en tres capas (causa raíz en el publicador, verificación
+  funcional y evaluador) sin mezclarlo con errores de rendimiento.
 
-<p align="center">
-  <a href="https://www.unileon.es/universidad/identidad-visual-corporativa">
-    <img src="https://www.unileon.es/ficheros/informacion_general/id_visual_corporativa/logotipos_2023/png/logotipo-universidad-de-leon-01.png"
-         alt="Logo de la Universidad de León" width="260">
-  </a>
-</p>
+### Pruebas del evaluador con datos sintéticos
+
+El job `evaluator-tests` ejecuta 22 pruebas con datos **sintéticos** (marcados con
+`"synthetic": true`), que complementan pero no sustituyen las ejecuciones reales. Cubren:
+
+- los tres niveles (INFO, WARNING, ERROR) y el error funcional;
+- **valores exactamente iguales a los umbrales** (igual a warning → INFO; igual a crítico →
+  WARNING; crítico + 0,001 → ERROR);
+- **métricas ausentes o inválidas** (`None`, NaN, texto, negativos, booleanos), experimento
+  incompleto, payload ausente y cero mensajes recibidos;
+- conservación de todos los avisos cuando hay un error crítico;
+- umbrales incoherentes (warning > crítico), umbrales ausentes y umbrales específicos por payload.
+
+### Incidencias encontradas durante la validación
+
+| Incidencia | Causa | Solución |
+|---|---|---|
+| Runs cancelados que aparecían como "errores funcionales" | Los pasos con `if: always()` se ejecutaban tras una cancelación | Verificación y evaluador con `!cancelled()` |
+| Escenarios lanzados a la vez se cancelaban entre sí | Grupo de concurrencia común: solo admite un run en curso y uno en espera | Grupo propio por run en `workflow_dispatch` |
+| El escenario 4 generaba 17 errores, 3 de ellos "de rendimiento" (pérdida 100 %) | El evaluador evaluaba métricas de payloads sin mensajes | Un único error funcional por payload sin mensajes, sin evaluar su rendimiento |
+| Avisos "Node.js 20 is deprecated" en el escenario normal | Versiones antiguas de las acciones oficiales | Actualización a las versiones con Node 24 |
+
+---
+
+## 9. Resultados
+
+- En el runner de GitHub la latencia extremo a extremo es de **~1–1,5 ms de media**,
+  **~2 ms de P95** y **~0,5 ms de jitter**, sin pérdidas.
+- **Los tres tamaños de payload se comportan igual.** Entre 24 B y 1000 B no hay diferencia
+  medible en localhost: las diferencias entre payloads son menores que la variación entre
+  ejecuciones, y en algunas ejecuciones el payload pequeño fue incluso el más lento. Contradice el
+  comentario del script original ("a mayor tamaño, mayor latencia y jitter") y confirma la
+  advertencia del enunciado.
+- El intervalo entre llegadas (~604 ms con intervalo de 0,2 s y 3 claves) refleja la cadencia del
+  publicador, no la comunicación.
+- En un Mac con emulación amd64 la latencia fue de ~2,5 ms: el entorno influye más que el tamaño
+  del payload.
+
+---
+
+## 10. Cuestiones de reflexión
+
+**1. ¿Qué ventajas proporciona automatizar estas pruebas frente a ejecutarlas manualmente?**
+Cada cambio se prueba siempre en las mismas condiciones y con los mismos criterios, sin depender
+de que alguien recuerde hacerlo. Se eliminan errores humanos (como el uso de `timeout` que
+falseaba el jitter del ejemplo original), las métricas y los logs quedan guardados como evidencia
+y la decisión de aceptar o rechazar un cambio es objetiva y trazable.
+
+**2. ¿Qué diferencias se observan entre los tres tamaños de payload?**
+Ninguna significativa. Con 24, 100 y 1000 bytes en localhost, la latencia media (~1,2–1,3 ms), el
+P95 (~2 ms) y el jitter (~0,5 ms) son equivalentes, y las diferencias entre ellos son menores que
+la variación entre ejecuciones. El coste de serializar y copiar 1 KB es despreciable frente a la
+sobrecarga de la llamada RPC y del sondeo. Las diferencias podrían aparecer con payloads mucho
+mayores (KB–MB) o con comunicación entre máquinas.
+
+**3. ¿Por qué es importante comprobar la disponibilidad del middleware y del suscriptor?**
+Porque si se publica antes de que NAOqi responda o de que el suscriptor esté escuchando, se
+pierden mensajes o falla la conexión, y eso se interpretaría como un fallo del sistema cuando es
+un problema de orden de arranque (falso negativo). Además, un puerto abierto no garantiza que
+ALMemory responda: por eso se hace una ida y vuelta real y se espera la señal `READY`.
+
+**4. ¿Qué factores afectan a la reproducibilidad de los resultados en GitHub Actions?**
+Los runners son máquinas virtuales compartidas: varían la carga de la máquina física, el modelo de
+CPU asignado, la planificación del sistema operativo y la hora del día. También influyen la
+resolución de la medida (el ciclo de sondeo), el número de muestras y que los contenedores se
+construyan cada vez desde imágenes base que pueden cambiar. Por eso los umbrales se calibran con
+varias ejecuciones en distintas franjas y con un margen amplio.
+
+**5. ¿Cómo detectarías regresiones de rendimiento entre versiones?**
+Guardando las métricas de cada ejecución (ya se publican en JSON y CSV) junto con el commit, y
+comparando cada ejecución con una línea base calculada sobre las últimas N ejecuciones de `main`:
+por ejemplo, alertar si la media o el P95 superan la media histórica en más de k desviaciones o
+en un porcentaje fijo. Repetir la medición antes de declarar la regresión reduce los falsos
+positivos.
+
+**6. ¿Por qué una prueba funcional satisfactoria no garantiza que el sistema sea adecuado para una
+aplicación robótica?**
+Porque un robot tiene restricciones temporales: un mensaje que llega correctamente pero tarde (o
+con mucha variabilidad) puede provocar un control inestable, una reacción tardía ante un obstáculo
+o una pérdida de sincronización entre sensores y actuadores. El escenario 3 lo demuestra: todos
+los mensajes llegaron (prueba funcional correcta), pero con una latencia inaceptable.
+
+**7. ¿Qué diferencia existe entre una advertencia y un error en un pipeline de CI?**
+Una advertencia informa de algo que merece atención pero no bloquea la integración: el workflow
+termina en verde y el desarrollador decide. Un error indica que no se cumple un criterio de
+calidad obligatorio: el workflow falla (código de salida distinto de cero) y, con protección de
+ramas, impide integrar el cambio.
+
+**8. ¿Cómo has determinado y justificado los umbrales?**
+Experimentalmente (sección 7): ejecuciones reales en dos franjas horarias, cálculo de media,
+desviación, mínimo y máximo por métrica y payload, y una regla explícita:
+`warning = max(media + 3σ, 1,5 × máx)` y `crítico = 3 × warning`. La regla limita los falsos
+positivos por variabilidad del runner y solo bloquea ante degradaciones claras. Los escenarios 2 y
+3 confirman que los umbrales separan bien una degradación moderada (+3 ms) de una crítica (+10 ms).
+
+**9. ¿Es suficiente la latencia media para evaluar el comportamiento temporal? ¿Qué aportan el P95
+y el jitter?**
+No. La media oculta los picos: un sistema puede tener una media baja y aun así retrasos
+ocasionales graves. El P95 indica la latencia que se supera solo en el 5 % de los mensajes (la
+"cola"), que es lo que suele importar para el tiempo real. El jitter mide la variabilidad, que
+afecta a la estabilidad de los lazos de control aunque la media sea aceptable. El escenario 3
+muestra el caso contrario: un retardo fijo sube la media y el P95 sin cambiar el jitter.
+
+**10. ¿Cómo reducirías los falsos positivos provocados por la variabilidad de los runners?**
+Con umbrales calibrados sobre varias ejecuciones y con margen; más muestras por ejecución;
+repetir automáticamente la prueba antes de dar por buena una degradación (por ejemplo, fallar solo
+si se repite en 2 de 3 intentos); usar el P95 o la mediana en lugar del máximo; comparar con una
+línea base reciente en lugar de con valores absolutos; y, si hace falta precisión, usar runners
+dedicados (self-hosted) con una carga controlada.
+
+**11. ¿Debería bloquearse la integración de cambios ante una degradación crítica? ¿Qué
+configuración adicional del repositorio sería necesaria?**
+Sí: precisamente para eso existe el nivel crítico, con umbrales holgados para que solo salte ante
+problemas reales. Hace falta una regla de protección de la rama `main` (*Settings → Branches* o
+*Rulesets*) que exija pull requests y marque el job `payload` como *required status check*, de
+modo que no se pueda fusionar si falla. Opcionalmente, se puede impedir saltarse la regla a los
+administradores y exigir que la rama esté actualizada antes de fusionar.
+
+**12. ¿Cómo utilizarías los resultados históricos para detectar regresiones?**
+Almacenando los JSON de cada ejecución de `main` (en una rama de datos, como artefactos de larga
+duración o en una base de datos), calculando una línea base móvil (por ejemplo, la mediana y la
+desviación de las últimas 20 ejecuciones) y comparando cada nueva ejecución con ella. Las gráficas
+de evolución por payload permiten ver tendencias lentas que un umbral fijo no detecta. El script
+`ci/calibrate_thresholds.py` es un primer paso: ya agrega varias ejecuciones y puede recalcular los
+umbrales cuando cambie la infraestructura.
+
+---
+
+## 11. Limitaciones y trabajo futuro
+
+- Medida por sondeo: sustituirla por un callback real (`ALBroker`/`ALModule`) mejoraría la
+  resolución.
+- Experimento en una sola máquina: no incluye la red real entre un robot y un ordenador externo.
+- Pocas ejecuciones de calibración: los umbrales deberían recalcularse periódicamente.
+- Ampliación posible: ejecución programada (`schedule`), histórico de resultados, gráficas por
+  payload y detección de regresiones frente a una línea base.

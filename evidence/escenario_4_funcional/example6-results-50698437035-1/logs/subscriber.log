@@ -1,0 +1,12 @@
+[I] 1 qimessaging.session: Session listener created on tcp://0.0.0.0:0
+[I] 1 qimessaging.transportserver: TransportServer will listen on: tcp://172.17.0.1:45669
+[I] 1 qimessaging.transportserver: TransportServer will listen on: tcp://10.1.0.111:45669
+[I] 1 qimessaging.transportserver: TransportServer will listen on: tcp://127.0.0.1:45669
+Conectado a ALMemory en 127.0.0.1:9559
+READY suscriptor de payload (esperando 50 mensajes por tamano, timeout 120 s)
+
+[RESUMEN] Metricas por tamano de payload:
+  [STATS] small: recibidos=0/50, latencia media=None ms, P95=None ms, jitter=None ms, perdida=100.0 %
+  [STATS] medium: recibidos=0/50, latencia media=None ms, P95=None ms, jitter=None ms, perdida=100.0 %
+  [STATS] large: recibidos=0/50, latencia media=None ms, P95=None ms, jitter=None ms, perdida=100.0 %
+[RESULTS] estado=timeout, ficheros: /app/results/payload_metrics.json, /app/results/payload_samples.csv
