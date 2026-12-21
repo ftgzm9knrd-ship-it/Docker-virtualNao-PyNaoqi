@@ -226,24 +226,23 @@ Cada métrica de cada payload se evalúa por separado:
 ### Calibración
 
 Se lanzaron ejecuciones reales en `ubuntu-latest` (50 mensajes por tamaño, intervalo 0,2 s, sin
-retardo artificial) en **dos franjas horarias** (00:18–00:32 y 10:00–10:22 UTC), para recoger la
+retardo artificial) en **dos franjas horarias** (00:18–00:32 y 10:00–10:22 UTC, 4 ejecuciones en cada una), para recoger la
 variabilidad de los runners. `ci/calibrate_thresholds.py` descarta ejecuciones sintéticas,
 incompletas o con retardo artificial y calcula los estadísticos entre ejecuciones.
 
-> TODO: sustituir esta tabla por la salida de
-> `python3 ci/calibrate_thresholds.py calibration/` con las 8 ejecuciones.
+Resultado con **8 ejecuciones válidas** (`calibration/summary.csv`):
 
-| Payload | Métrica | n | Media | Desv. | Mín | Máx |
-|---|---|---|---|---|---|---|
-| small | latencia media (ms) | 4 | 1,252 | 0,191 | 0,996 | 1,459 |
-| small | latencia P95 (ms) | 4 | 2,051 | 0,236 | 1,741 | 2,314 |
-| small | jitter (ms) | 4 | 0,517 | 0,043 | 0,479 | 0,555 |
-| medium | latencia media (ms) | 4 | 1,234 | 0,271 | 0,953 | 1,556 |
-| medium | latencia P95 (ms) | 4 | 1,983 | 0,279 | 1,694 | 2,312 |
-| medium | jitter (ms) | 4 | 0,466 | 0,055 | 0,407 | 0,519 |
-| large | latencia media (ms) | 4 | 1,280 | 0,215 | 1,018 | 1,503 |
-| large | latencia P95 (ms) | 4 | 2,041 | 0,250 | 1,729 | 2,246 |
-| large | jitter (ms) | 4 | 0,501 | 0,044 | 0,463 | 0,565 |
+| Payload | Métrica | n | Media | Desv. | Mín | Máx | Warning sugerido | Crítico sugerido |
+|---|---|---|---|---|---|---|---|---|
+| small | latencia media (ms) | 8 | 1,190 | 0,164 | 0,995 | 1,459 | 2,5 | 7,5 |
+| small | latencia P95 (ms) | 8 | 2,028 | 0,218 | 1,716 | 2,314 | 3,5 | 10,5 |
+| small | jitter (ms) | 8 | 0,504 | 0,046 | 0,434 | 0,555 | 1,0 | 3,0 |
+| medium | latencia media (ms) | 8 | 1,229 | 0,191 | 0,953 | 1,556 | 2,5 | 7,5 |
+| medium | latencia P95 (ms) | 8 | 1,984 | 0,231 | 1,694 | 2,312 | 3,5 | 10,5 |
+| medium | jitter (ms) | 8 | 0,474 | 0,053 | 0,407 | 0,547 | 1,0 | 3,0 |
+| large | latencia media (ms) | 8 | 1,287 | 0,176 | 1,018 | 1,503 | 2,5 | 7,5 |
+| large | latencia P95 (ms) | 8 | 2,015 | 0,215 | 1,729 | 2,264 | 3,5 | 10,5 |
+| large | jitter (ms) | 8 | 0,533 | 0,097 | 0,463 | 0,760 | 1,5 | 4,5 |
 
 Pérdida observada: 0 % en todas las ejecuciones.
 
@@ -259,6 +258,12 @@ Pérdida observada: 0 % en todas las ejecuciones.
 - Los tres payloads se comportan igual (diferencias menores que la variación entre ejecuciones),
   por lo que se usan los **mismos umbrales para todos**; el fichero admite umbrales por payload si
   en el futuro fueran necesarios.
+- **Excepción documentada — jitter de *large*:** aplicada payload a payload, la regla sugiere
+  1,5 / 4,5 ms en lugar de 1,0 / 3,0 ms. Se debe a una única ejecución atípica (0,760 ms), que
+  eleva la desviación de 0,04–0,05 a 0,097 ms. Se mantiene el umbral común de 1,0 / 3,0 ms porque
+  **ninguna de las 8 ejecuciones sanas lo superó** (no hubo falsos positivos) y la media de large
+  (0,533 ms) es equivalente a la de los demás payloads. Es el primer candidato a revisar si con
+  más ejecuciones aparecen advertencias de jitter sin degradación real (ver reflexión 10).
 
 ### Umbrales resultantes (`ci/thresholds.yml`)
 
@@ -279,12 +284,12 @@ GitHub**; no son requisitos de tiempo real de una aplicación robótica.
 | Escenario | Configuración | Resultado esperado | Ejecución | Resultado obtenido |
 |---|---|---|---|---|
 | 1. Funcionamiento normal | por defecto (push) | Correcto sin advertencias | [50701855928](https://github.com/ftgzm9knrd-ship-it/Docker-virtualNao-PyNaoqi/actions/runs/50701855928) | ✅ 3 `notice`, estado INFO, código 0 |
-| 2. Degradación moderada | `artificial_delay_ms=3`, `medium` | Correcto con advertencias | [50700043228](https://github.com/ftgzm9knrd-ship-it/Docker-virtualNao-PyNaoqi/actions/runs/50700043228) | ✅ 3 `warning` (medium) y 2 `notice` (small, large), estado WARNING, código 0 |
+| 2. Degradación moderada | `artificial_delay_ms=3`, `medium` | Correcto con advertencias | [50700043228](https://github.com/ftgzm9knrd-ship-it/Docker-virtualNao-PyNaoqi/actions/runs/50700043228) | ✅ 3 `warning` en medium (métricas por encima del umbral de advertencia sin llegar al crítico) y 2 `notice` (small, large); workflow en verde, código 0 |
 | 3. Degradación crítica | `artificial_delay_ms=10`, `large` | Fallido por rendimiento | [50700068688](https://github.com/ftgzm9knrd-ship-it/Docker-virtualNao-PyNaoqi/actions/runs/50700068688) | ✅ large: media 11,34 ms (> 7,5) y P95 12,28 ms (> 10,5) en `error`; small y medium `notice`; PERFORMANCE_ERROR, código 1 |
 | 4. Fallo de comunicación | `simulate_comm_failure=true` | Fallido por error funcional | [50698437035](https://github.com/ftgzm9knrd-ship-it/Docker-virtualNao-PyNaoqi/actions/runs/50698437035) | ✅ publicador sin conexión al puerto 9999, suscriptor por timeout (código 3), 0/50 mensajes; FUNCTIONAL_ERROR, código 2 |
 
-> TODO: completar en el escenario 2 los valores de latencia media, P95 y jitter de *medium*
-> (paso "Evaluar umbrales" del run 50700043228).
+El detalle de cada escenario (métricas, umbrales aplicados, avisos y logs) está en
+`evidence/<escenario>/` (`report.md`, `evaluation.csv`, `payload_metrics.json`, `logs/`).
 
 Observaciones:
 

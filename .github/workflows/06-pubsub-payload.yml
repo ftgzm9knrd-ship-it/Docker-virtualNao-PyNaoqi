@@ -218,7 +218,7 @@ jobs:
           name: example6-results-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ env.RESULTS }}
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 90
 
       # ---------------------------------------------------------------- RF10
       - name: Detener y eliminar contenedores
